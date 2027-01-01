@@ -1,6 +1,9 @@
 /** Where the car waits before the start line, in metres along the route. */
 export const START_DISTANCE = -8
 
+/** Metres per second. Covering ground faster than this is not driving, so it passes no checkpoint. */
+const MAX_PLAUSIBLE_SPEED = 300
+
 export type TrialEvent = 'checkpoint' | 'finish' | null
 
 /**
@@ -46,7 +49,8 @@ export class TimeTrial {
     const gate = this.checkpoints[this.passed]
     const previous = this.previous
     this.previous = distance
-    if (previous < gate && distance >= gate) {
+    const plausible = distance - previous <= MAX_PLAUSIBLE_SPEED * dt
+    if (plausible && previous < gate && distance >= gate) {
       // Time the crossing within the step, not at the end of it.
       const time = this.elapsed + (dt * (gate - previous)) / (distance - previous)
       this.elapsed = this.passed === this.checkpoints.length - 1 ? time : this.elapsed + dt

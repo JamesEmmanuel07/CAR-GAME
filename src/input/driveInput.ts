@@ -1,3 +1,5 @@
+import type { DriverInput } from '../vehicle/drivingModel.ts'
+
 export type DriveAction = 'throttle' | 'brake' | 'left' | 'right' | 'handbrake'
 
 /**
@@ -33,6 +35,13 @@ export const driveInput = {
   /** 1 is full left, -1 is full right. */
   steering() {
     return Number(held.left.size > 0) - Number(held.right.size > 0)
+  },
+  /** Copies the held controls into the form the car uses. */
+  readInto(input: DriverInput) {
+    input.throttle = held.throttle.size > 0
+    input.brake = held.brake.size > 0
+    input.handbrake = held.handbrake.size > 0
+    input.steering = driveInput.steering()
   },
   requestReset() {
     resetRequested = true

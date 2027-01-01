@@ -3,9 +3,9 @@
 A 3D Android racing game built without a game engine: React, TypeScript, Vite,
 Three.js, React Three Fiber and Rapier physics.
 
-**Status:** time trial in development. One car on a closed 11.6 km circuit with
-hills, runoff areas and barriers. The race interface, scenery and detailed car
-are still to come. The flat test track is at `?scene=test`.
+**Status:** a complete time trial. One car on a closed 11.6 km circuit, with a
+menu, countdown, timing, checkpoints, results and a saved best lap. The scenery
+and detailed car are still to come. The flat test track is at `?scene=test`.
 
 ## Controls
 
@@ -15,9 +15,12 @@ are still to come. The flat test track is at `?scene=test`.
 | Brake, reverse  | S / Arrow Down    | ▼            |
 | Steer           | A D / Arrow keys  | ◀ ▶          |
 | Handbrake       | Space             | -            |
-| Reset the car   | R                 | Reset        |
+| Back to last checkpoint | R         | Reset        |
+| Pause, resume   | Esc or P          | Pause button |
+| Menus           | Arrow keys, Enter | Tap          |
 
-Touch buttons appear only on devices with a touch screen.
+Touch buttons appear only on devices with a touch screen, unless changed in the
+settings.
 
 ## Requirements
 
@@ -56,10 +59,11 @@ src/
   vehicle/playerCar.ts         Which car is driven
   vehicle/vehicleConfig.ts     Turns a spec into physics values; shared assists
   vehicle/drivingModel.ts      Speed and steering maths (pure functions)
+  vehicle/gearbox.ts           Gear and engine speed shown in the HUD
   vehicle/VehicleController.ts Suspension, drive, grip and steering forces
   vehicle/Vehicle.tsx          Rigid body and input
   vehicle/CarModel.tsx         Placeholder visuals
-  camera/                      Chase camera and its tuning values
+  camera/                      Chase and menu cameras and their tuning values
   track/routeDefinition.ts     The circuit design: corners, heights, structures
   track/route.ts               Route samples that everything else is built from
   track/circuitGeometry.ts     Visible road, curbs, runoff and barriers
@@ -67,9 +71,16 @@ src/
   track/surfaces.ts            Grip of asphalt, verge and gravel
   track/Circuit.tsx            The circuit in the scene
   track/TestTrack.tsx          Flat test track (with trackConfig, trackGeometry)
+  game/gameState.ts            Phases of the game and the allowed transitions
+  game/settings.ts             Player settings, saved in the browser
+  game/identity.ts             Names shown in the interface
+  race/RaceSession.ts          Countdown, timer, resets and finish for each attempt
+  race/records.ts              Best lap, saved in the browser
+  race/liveRace.ts             Values the HUD reads every frame
   race/RouteTracker.ts         Finds the car's position along the route
   race/TimeTrial.ts            Timer and ordered checkpoints
-  race/RaceDirector.tsx        Updates both after every physics step
+  race/RaceDirector.tsx        Passes the car's position to the session
+  ui/                          Menu, HUD, countdown, pause, results and styles
   styles/global.css            Full-screen, touch-safe page styles
 ```
 
@@ -90,6 +101,16 @@ each car reaches its own top speed.
 1. Copy `vehicle/specs/lightRoadster.ts` and fill in the new car's data sheet.
 2. Fit `usablePower` and `dragArea` until the simulated times match `reference`.
 3. Select it in `vehicle/playerCar.ts`.
+
+## How a race works
+
+`gameState.ts` holds one phase at a time: `menu`, `countdown`, `racing`,
+`paused` or `finished`. It changes only through `game.dispatch`, which ignores
+actions that the current phase does not allow.
+
+The countdown and timer count physics steps, so they stop exactly with the
+physics when the game is paused. Checkpoints count only in order and only when
+driven through forwards. The best lap is stored per car and per route version.
 
 ## Changing the circuit
 

@@ -8,7 +8,6 @@ import {
   type RapierRigidBody,
 } from '@react-three/rapier'
 import type { Group } from 'three'
-import { driveInput } from '../input/driveInput.ts'
 import { CarModel } from './CarModel.tsx'
 import type { DriverInput, Surface } from './drivingModel.ts'
 import type { VehicleTelemetry } from './telemetry.ts'
@@ -22,8 +21,10 @@ interface VehicleProps {
   /** Follows the interpolated body, for the camera and lights. */
   objectRef: RefObject<Group | null>
   telemetryRef: RefObject<VehicleTelemetry>
-  /** Called once at the start and whenever the player resets the car. */
-  getResetPose: () => Pose
+  /** Called before every step. Returns where to put the car, or null to leave it alone. */
+  takePlacement: () => Pose | null
+  /** Called before every step to fill in the pedals and steering. */
+  readInput: (input: DriverInput) => void
   /** Called every physics step. */
   getSurface: () => Surface
 }
@@ -34,7 +35,8 @@ export function Vehicle({
   bodyRef,
   objectRef,
   telemetryRef,
-  getResetPose,
+  takePlacement,
+  readInput,
   getSurface,
 }: VehicleProps) {
   const controllerRef = useRef<VehicleController>(null)
@@ -50,21 +52,12 @@ export function Vehicle({
   useBeforePhysicsStep((world) => {
     const body = bodyRef.current
     if (!body) return
+    controllerRef.current ??= new VehicleController(rapier, setup, telemetryRef.current)
 
-    const resetRequested = driveInput.consumeReset()
-    if (!controllerRef.current) {
-      controllerRef.current = new VehicleController(rapier, setup, telemetryRef.current)
-      controllerRef.current.placeAt(body, getResetPose())
-    } else if (resetRequested) {
-      controllerRef.current.placeAt(body, getResetPose())
-    }
-
-    const input = inputRef.current
-    input.throttle = driveInput.isHeld('throttle')
-    input.brake = driveInput.isHeld('brake')
-    input.handbrake = driveInput.isHeld('handbrake')
-    input.steering = driveInput.steering()
-    controllerRef.current.step(world, body, input, getSurface())
+    const placement = takePlacement()
+    if (placement) controllerRef.current.placeAt(body, placement)
+    readInput(inputRef.current)
+    controllerRef.current.step(world, body, inputRef.current, getSurface())
   })
 
   return (

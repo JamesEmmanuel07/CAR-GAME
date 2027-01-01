@@ -18,9 +18,8 @@ export function CarModel({ setup, telemetryRef }: CarModelProps) {
   const steerGroups = useRef<(Group | null)[]>([])
   const spinGroups = useRef<(Group | null)[]>([])
 
-  useFrame((_, delta) => {
-    const { speed, steerAngle, wheelOffsets } = telemetryRef.current
-    const spin = (speed * delta) / tyres.radius
+  useFrame(() => {
+    const { wheelAngle, steerAngle, wheelOffsets } = telemetryRef.current
     setup.wheels.forEach((wheel, index) => {
       const steerGroup = steerGroups.current[index]
       const spinGroup = spinGroups.current[index]
@@ -28,7 +27,7 @@ export function CarModel({ setup, telemetryRef }: CarModelProps) {
         steerGroup.position.y = tyres.radius + wheelOffsets[index]
         if (wheel.front) steerGroup.rotation.y = steerAngle
       }
-      if (spinGroup) spinGroup.rotation.x -= spin
+      if (spinGroup) spinGroup.rotation.x = -wheelAngle
     })
   })
 

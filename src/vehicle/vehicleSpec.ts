@@ -37,6 +37,14 @@ export interface VehicleSpec {
     /** Slowing from the engine with no pedal held, in m/s². */
     engineBraking: number
   }
+  gearing: {
+    /** One ratio per forward gear, first gear first. */
+    ratios: readonly number[]
+    finalDrive: number
+    /** Engine speeds in revolutions per minute. */
+    redline: number
+    idle: number
+  }
   aero: {
     /** Drag coefficient times frontal area, in m². */
     dragArea: number

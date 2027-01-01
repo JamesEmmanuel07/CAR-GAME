@@ -1,35 +1,40 @@
 .touch-controls {
+  position: fixed;
+  inset: 0;
   display: none;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+    max(18px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  /* Only the buttons take touches, not the gaps between them. */
+  pointer-events: none;
+}
+
+.touch-controls[data-mode='on'] {
+  display: flex;
 }
 
 @media (any-pointer: coarse) {
-  .touch-controls {
-    position: fixed;
-    inset: 0;
+  .touch-controls[data-mode='auto'] {
     display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
-      max(20px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
-    /* Only the buttons take touches, not the gaps between them. */
-    pointer-events: none;
   }
 }
 
 .touch-controls__group {
   display: flex;
-  gap: 14px;
+  gap: 12px;
 }
 
 .touch-button {
-  width: clamp(60px, 18vmin, 88px);
+  width: clamp(64px, 19vmin, 92px);
   aspect-ratio: 1;
   padding: 0;
-  border: 2px solid rgb(255 255 255 / 60%);
-  border-radius: 50%;
-  background: rgb(20 24 30 / 45%);
-  color: #fff;
-  font: 600 24px/1 system-ui, sans-serif;
+  border: 2px solid rgb(246 239 227 / 55%);
+  border-radius: 14px;
+  background: rgb(20 17 15 / 55%);
+  color: #f6efe3;
+  font: 700 26px/1 system-ui, sans-serif;
+  transform: skewX(-8deg);
   pointer-events: auto;
   touch-action: none;
   user-select: none;
@@ -38,16 +43,20 @@
 }
 
 .touch-button[data-held] {
-  background: rgb(255 255 255 / 45%);
+  background: #ffb238;
+  border-color: #ffb238;
+  color: #14110f;
 }
 
+/* Sits left of the pause button. */
 .touch-button--reset {
   position: absolute;
-  top: max(16px, env(safe-area-inset-top));
-  right: max(20px, env(safe-area-inset-right));
+  top: max(14px, env(safe-area-inset-top));
+  right: calc(max(18px, env(safe-area-inset-right)) + 58px);
   width: auto;
+  height: 46px;
   aspect-ratio: auto;
-  padding: 12px 18px;
-  border-radius: 24px;
+  padding: 0 16px;
+  border-radius: 8px;
   font-size: 15px;
 }

@@ -1,4 +1,5 @@
 import type { PointerEvent, SyntheticEvent } from 'react'
+import type { Settings } from '../game/settings.ts'
 import { driveInput, type DriveAction } from './driveInput.ts'
 import './TouchControls.css'
 
@@ -39,10 +40,14 @@ function HoldButton({ action, label, symbol }: HoldButtonProps) {
   )
 }
 
-/** Shown only on devices with a touch screen; see TouchControls.css. */
-export function TouchControls() {
+interface TouchControlsProps {
+  /** `auto` shows them only on devices with a touch screen; see TouchControls.css. */
+  mode: Settings['touchControls']
+}
+
+export function TouchControls({ mode }: TouchControlsProps) {
   return (
-    <div className="touch-controls" onContextMenu={preventDefault}>
+    <div className="touch-controls" data-mode={mode} onContextMenu={preventDefault}>
       <button
         type="button"
         className="touch-button touch-button--reset"

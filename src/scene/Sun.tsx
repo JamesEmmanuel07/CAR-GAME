@@ -2,11 +2,13 @@ import { useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { DirectionalLight, Group } from 'three'
 import { RENDERING } from '../config/rendering.ts'
+import { settings } from '../game/settings.ts'
 
 const OFFSET = { x: 12, y: 20, z: 8 }
 
 /** Sunlight that follows a target, so a small, sharp shadow map is enough for the whole track. */
 export function Sun({ targetRef }: { targetRef: RefObject<Group | null> }) {
+  const shadows = settings.use((value) => value.shadows === 'on')
   const light = useRef<DirectionalLight>(null)
 
   useFrame(() => {
@@ -22,7 +24,7 @@ export function Sun({ targetRef }: { targetRef: RefObject<Group | null> }) {
     <directionalLight
       ref={light}
       intensity={2}
-      castShadow
+      castShadow={shadows}
       shadow-mapSize={[RENDERING.shadowMapSize, RENDERING.shadowMapSize]}
     >
       <orthographicCamera attach="shadow-camera" args={[-range, range, range, -range, 1, 60]} />

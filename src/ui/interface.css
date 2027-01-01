@@ -1,0 +1,719 @@
+@import '@fontsource/barlow-condensed/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-700-italic.css';
+@import '@fontsource/barlow-condensed/latin-800-italic.css';
+
+/*
+ * Low sun on asphalt: warm near-black, bone white, one amber accent, and the
+ * red-and-white kerb as the only decoration. Everything leans at one angle.
+ */
+.interface {
+  --asphalt: #14110f;
+  --bone: #f6efe3;
+  --dust: #c9bda9;
+  --sun: #ffb238;
+  --kerb: #d8362a;
+  --faster: #7fe08a;
+  --lean: -8deg;
+  --edge-x: max(20px, env(safe-area-inset-right), env(safe-area-inset-left));
+  --edge-y: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+
+  position: fixed;
+  inset: 0;
+  color: var(--bone);
+  font: 500 18px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.interface :is(h1, h2, p, dl, dd) {
+  margin: 0;
+}
+
+.interface :is(button, strong, h1, h2, dd, em, b) {
+  font-family: inherit;
+  font-style: italic;
+  font-weight: 700;
+}
+
+.interface small {
+  font-size: 0.6em;
+  color: var(--dust);
+}
+
+/* ---------- Buttons ---------- */
+
+.interface button {
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.interface button:focus-visible {
+  outline: 3px solid var(--bone);
+  outline-offset: 3px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  /* Lines the leaning left edge up with the text above. */
+  padding-left: 4px;
+}
+
+.actions--column {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.button {
+  min-width: 148px;
+  height: 52px;
+  padding: 0 26px;
+  border: 0;
+  background: rgb(246 239 227 / 14%);
+  color: var(--bone);
+  font-size: 23px;
+  text-align: left;
+  transform: skewX(var(--lean));
+  transition:
+    background-color 120ms,
+    translate 120ms;
+}
+
+.button:hover,
+.button:focus-visible {
+  background: rgb(246 239 227 / 26%);
+  translate: 5px 0;
+}
+
+.button--primary {
+  background: var(--sun);
+  color: var(--asphalt);
+}
+
+.button--primary:hover,
+.button--primary:focus-visible {
+  background: #ffc768;
+}
+
+/* ---------- Main menu ---------- */
+
+.menu {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  padding: clamp(20px, 6vh, 64px) clamp(24px, 6vw, 96px);
+  background: linear-gradient(
+    100deg,
+    rgb(20 17 15 / 94%) 0%,
+    rgb(20 17 15 / 82%) 34%,
+    rgb(20 17 15 / 8%) 62%,
+    rgb(20 17 15 / 45%) 100%
+  );
+  animation: fade 400ms ease-out;
+}
+
+.menu__main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(12px, 3vh, 26px);
+  max-width: 520px;
+  animation: slide-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.title {
+  font-size: clamp(68px, 23vh, 168px);
+  font-weight: 800 !important;
+  line-height: 0.78;
+  letter-spacing: -0.02em;
+}
+
+.title span {
+  display: block;
+}
+
+.title span + span {
+  margin-left: 0.42em;
+  color: var(--sun);
+}
+
+/* The kerb. */
+.title::after,
+.heading::after {
+  content: '';
+  display: block;
+  width: 100%;
+  height: 10px;
+  margin-top: 0.26em;
+  background: repeating-linear-gradient(90deg, var(--kerb) 0 34px, var(--bone) 34px 68px);
+  transform: skewX(-30deg);
+}
+
+.title::after {
+  /* Clears the descender of the title's last line. */
+  margin-top: 0.3em;
+  width: 340px;
+  max-width: 80vw;
+}
+
+.menu__circuit {
+  color: var(--dust);
+  font-size: 20px;
+}
+
+.menu__best {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  font-size: 20px;
+}
+
+.menu__best strong {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.menu__side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  min-width: 0;
+}
+
+.menu__map {
+  width: clamp(110px, 17vw, 230px);
+  max-height: 34vh;
+}
+
+.menu__map path {
+  fill: none;
+  stroke: var(--bone);
+  stroke-width: 34;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: draw 2.4s ease-in-out;
+}
+
+.car-facts h2 {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.car-facts dl {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 8px 30px;
+  margin: 12px 0 8px;
+}
+
+.car-facts :is(dt, p),
+.results__facts dt {
+  color: var(--dust);
+  font-size: 16px;
+}
+
+.car-facts dd {
+  font-size: 27px;
+  line-height: 1;
+}
+
+/* ---------- Settings, pause, results ---------- */
+
+.heading {
+  align-self: flex-start;
+  font-size: clamp(40px, 11vh, 68px);
+  font-weight: 800 !important;
+  line-height: 0.9;
+}
+
+.heading[data-record='true'] {
+  color: var(--sun);
+}
+
+.setting {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+}
+
+.setting strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.setting span {
+  color: var(--dust);
+  font-size: 16px;
+}
+
+.setting__options {
+  display: flex;
+  gap: 4px;
+  transform: skewX(var(--lean));
+}
+
+.setting__options button {
+  min-width: 62px;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: rgb(246 239 227 / 14%);
+  color: var(--bone);
+  font-size: 19px;
+}
+
+.setting__options button::first-letter {
+  text-transform: uppercase;
+}
+
+.setting__options button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.setting__options button[aria-pressed='true'] {
+  background: var(--bone);
+  color: var(--asphalt);
+}
+
+.setting__options .setting__danger {
+  background: var(--kerb);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  padding: clamp(16px, 5vh, 56px) clamp(24px, 8vw, 128px);
+  overflow: auto;
+  background: linear-gradient(100deg, rgb(20 17 15 / 94%) 0%, rgb(20 17 15 / 60%) 100%);
+  pointer-events: auto;
+  animation: fade 180ms ease-out;
+}
+
+.overlay .menu__main,
+.menu .settings {
+  margin: auto 0;
+}
+
+.overlay--results {
+  animation-duration: 700ms;
+}
+
+.results__time {
+  font-size: clamp(72px, 24vh, 150px);
+  font-weight: 800 !important;
+  line-height: 0.82;
+  letter-spacing: -0.01em;
+}
+
+.results__facts {
+  display: flex;
+  gap: 34px;
+}
+
+.results__facts dd {
+  font-size: 30px;
+  line-height: 1.05;
+}
+
+[data-faster='true'] {
+  color: var(--faster);
+}
+
+[data-faster='false'] {
+  color: #ff8a73;
+}
+
+/* ---------- Racing ---------- */
+
+.race-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.interface[data-phase='paused'] .race-layer,
+.interface[data-phase='paused'] .race-layer * {
+  animation-play-state: paused;
+}
+
+.hud {
+  text-shadow: 0 1px 8px rgb(20 17 15 / 70%);
+}
+
+.hud__timing {
+  position: absolute;
+  top: var(--edge-y);
+  left: var(--edge-x);
+}
+
+.hud__timer {
+  display: block;
+  font-size: clamp(38px, 11vh, 58px);
+  line-height: 0.95;
+}
+
+.hud__progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 21px;
+}
+
+.hud__progress i {
+  width: clamp(110px, 17vw, 190px);
+  height: 8px;
+  background: rgb(20 17 15 / 60%);
+  transform: skewX(-30deg);
+  overflow: hidden;
+}
+
+.hud__progress b {
+  display: block;
+  height: 100%;
+  background: var(--sun);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.hud__pause {
+  position: absolute;
+  top: var(--edge-y);
+  right: var(--edge-x);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  width: 48px;
+  height: 46px;
+  border: 0;
+  background: rgb(20 17 15 / 60%);
+  transform: skewX(var(--lean));
+}
+
+.hud__pause i {
+  width: 6px;
+  height: 20px;
+  background: var(--bone);
+}
+
+.speedo {
+  position: absolute;
+  right: var(--edge-x);
+  bottom: var(--edge-y);
+  padding: 10px 18px 8px;
+  background: rgb(20 17 15 / 62%);
+  clip-path: polygon(14px 0, 100% 0, calc(100% - 14px) 100%, 0 100%);
+}
+
+.speedo__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.speedo__speed {
+  min-width: 1.5em;
+  font-size: clamp(64px, 19vh, 104px);
+  font-weight: 800 !important;
+  line-height: 0.8;
+  text-align: right;
+}
+
+.speedo__row div {
+  display: flex;
+  flex-direction: column;
+  width: 40px;
+}
+
+.speedo__gear {
+  color: var(--sun);
+  font-size: clamp(32px, 9vh, 46px);
+  line-height: 0.9;
+}
+
+.speedo__row span {
+  color: var(--dust);
+  line-height: 1;
+}
+
+.speedo__revs {
+  height: 8px;
+  margin: 0 4px 10px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgb(20 17 15) 9px 11px),
+    linear-gradient(
+      90deg,
+      var(--bone) calc(var(--revs, 0) * 100%),
+      rgb(246 239 227 / 18%) calc(var(--revs, 0) * 100%)
+    );
+  transform: skewX(-20deg);
+}
+
+.speedo__revs[data-shift='true'] {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 9px, rgb(20 17 15) 9px 11px),
+    linear-gradient(
+      90deg,
+      var(--sun) calc(var(--revs, 0) * 100%),
+      rgb(246 239 227 / 18%) calc(var(--revs, 0) * 100%)
+    );
+}
+
+.checkpoint {
+  position: absolute;
+  top: var(--edge-y);
+  left: 50%;
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  padding: 8px 24px;
+  background: rgb(20 17 15 / 72%);
+  font-size: 20px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  animation: notice 2.8s both;
+}
+
+.checkpoint :is(strong, em) {
+  font-size: 28px;
+  line-height: 1;
+}
+
+.wrong-way {
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  padding: 6px 30px;
+  background: var(--kerb);
+  font: italic 800 38px/1.1 'Barlow Condensed', sans-serif;
+  text-shadow: none;
+  transform: translateX(-50%) skewX(var(--lean));
+}
+
+.countdown {
+  position: absolute;
+  inset: 0 0 24%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+}
+
+.countdown strong {
+  font-size: clamp(130px, 46vh, 320px);
+  font-weight: 800;
+  line-height: 0.74;
+  text-shadow: 0 4px 30px rgb(20 17 15 / 60%);
+  animation: count 1s cubic-bezier(0.15, 0.9, 0.3, 1) both;
+}
+
+.countdown__lights {
+  display: flex;
+  gap: 12px;
+}
+
+.countdown__lights i {
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgb(20 17 15 / 80%);
+  border-radius: 50%;
+  background: rgb(20 17 15 / 70%);
+}
+
+.countdown__lights i[data-lit='true'] {
+  background: var(--kerb);
+}
+
+.countdown[data-started='true'] .countdown__lights {
+  visibility: hidden;
+}
+
+.countdown[data-started='true'] strong {
+  color: var(--sun);
+  animation: go 900ms ease-out both;
+}
+
+/* ---------- Touch devices ---------- */
+
+/* The pedals take the lower right corner, so the speedometer moves above them. */
+.race-layer[data-touch='on'] .speedo {
+  bottom: calc(var(--edge-y) + clamp(64px, 19vmin, 92px) + 16px);
+}
+
+@media (any-pointer: coarse) {
+  .race-layer[data-touch='auto'] .speedo {
+    bottom: calc(var(--edge-y) + clamp(64px, 19vmin, 92px) + 16px);
+  }
+}
+
+/* ---------- Small and upright screens ---------- */
+
+@media (max-height: 480px) and (orientation: landscape) {
+  .speedo__speed {
+    font-size: 62px;
+  }
+
+  .speedo {
+    padding: 8px 16px 6px;
+  }
+
+  .settings {
+    gap: 7px;
+  }
+
+  .actions--column {
+    flex-flow: row wrap;
+  }
+
+  .actions--column .button {
+    min-width: 200px;
+  }
+}
+
+@media (orientation: portrait) {
+  .menu {
+    flex-direction: column;
+    gap: 20px;
+    background: linear-gradient(
+      180deg,
+      rgb(20 17 15 / 92%) 0%,
+      rgb(20 17 15 / 60%) 52%,
+      rgb(20 17 15 / 10%) 72%,
+      rgb(20 17 15 / 85%) 100%
+    );
+  }
+
+  .menu__main {
+    justify-content: flex-start;
+  }
+
+  .menu__side {
+    align-items: flex-start;
+  }
+
+  .menu__map {
+    display: none;
+  }
+
+  .title {
+    font-size: clamp(72px, 25vw, 150px);
+  }
+
+  .results__time {
+    font-size: clamp(64px, 23vw, 150px);
+  }
+
+  .heading {
+    font-size: clamp(44px, 13vw, 72px);
+  }
+
+  .setting {
+    flex-wrap: wrap;
+    gap: 6px 24px;
+  }
+
+  .results__facts {
+    flex-wrap: wrap;
+    gap: 14px 28px;
+  }
+
+  .checkpoint {
+    top: calc(var(--edge-y) + 96px);
+  }
+
+  .countdown strong {
+    font-size: 44vw;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-36px);
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes count {
+  0% {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+  22%,
+  75% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+@keyframes go {
+  0%,
+  45% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.5) skewX(-12deg);
+  }
+}
+
+@keyframes notice {
+  0% {
+    opacity: 0;
+    translate: 0 -24px;
+  }
+  9%,
+  84% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 -12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interface :is(.menu, .menu__main, .overlay, .menu__map path) {
+    animation: none;
+  }
+
+  .countdown strong {
+    animation-name: fade;
+  }
+
+  .countdown[data-started='true'] strong {
+    animation: go 900ms steps(1) both;
+  }
+}

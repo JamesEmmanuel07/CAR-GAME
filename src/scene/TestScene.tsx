@@ -3,6 +3,7 @@ import { Physics, type RapierRigidBody } from '@react-three/rapier'
 import type { Group } from 'three'
 import { ChaseCamera } from '../camera/ChaseCamera.tsx'
 import { PHYSICS } from '../config/physics.ts'
+import { driveInput } from '../input/driveInput.ts'
 import { TestTrack } from '../track/TestTrack.tsx'
 import { Vehicle } from '../vehicle/Vehicle.tsx'
 import { ASPHALT } from '../vehicle/drivingModel.ts'
@@ -16,7 +17,14 @@ const RESET_POSE = { x: 35, y: 0, z: 20, heading: 0 }
 export function TestScene() {
   const car = useRef<Group>(null)
   const bodyRef = useRef<RapierRigidBody>(null)
+  const placedRef = useRef(false)
   const telemetryRef = useRef<VehicleTelemetry>(createTelemetry())
+
+  const takePlacement = () => {
+    if (!driveInput.consumeReset() && placedRef.current) return null
+    placedRef.current = true
+    return RESET_POSE
+  }
 
   return (
     <>
@@ -32,7 +40,8 @@ export function TestScene() {
           bodyRef={bodyRef}
           objectRef={car}
           telemetryRef={telemetryRef}
-          getResetPose={() => RESET_POSE}
+          takePlacement={takePlacement}
+          readInput={driveInput.readInto}
           getSurface={() => ASPHALT}
         />
       </Physics>

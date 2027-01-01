@@ -1,15 +1,14 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Physics, type RapierRigidBody } from '@react-three/rapier'
 import type { Group } from 'three'
 import { ChaseCamera } from '../camera/ChaseCamera.tsx'
+import { MenuCamera } from '../camera/MenuCamera.tsx'
 import { PHYSICS } from '../config/physics.ts'
 import { RENDERING } from '../config/rendering.ts'
+import { game } from '../game/gameState.ts'
 import { RaceDirector } from '../race/RaceDirector.tsx'
-import { RouteTracker } from '../race/RouteTracker.ts'
-import { START_DISTANCE, TimeTrial } from '../race/TimeTrial.ts'
+import { RaceSession } from '../race/RaceSession.ts'
 import { Circuit } from '../track/Circuit.tsx'
-import { CHECKPOINTS, poseAt } from '../track/route.ts'
-import { surfaceAt } from '../track/surfaces.ts'
 import { PLAYER_CAR } from '../vehicle/playerCar.ts'
 import { createTelemetry, type VehicleTelemetry } from '../vehicle/telemetry.ts'
 import { Vehicle } from '../vehicle/Vehicle.tsx'
@@ -20,16 +19,9 @@ export function RaceScene() {
   const carRef = useRef<Group>(null)
   const bodyRef = useRef<RapierRigidBody>(null)
   const telemetryRef = useRef<VehicleTelemetry>(createTelemetry())
-  const trackerRef = useRef(new RouteTracker(START_DISTANCE))
-  const trialRef = useRef(new TimeTrial(CHECKPOINTS))
-
-  // Puts the car back at the last checkpoint, or at the start before the first one.
-  const getResetPose = () => {
-    const distance = trialRef.current.lastCheckpoint ?? START_DISTANCE
-    trackerRef.current.placeAt(distance)
-    trialRef.current.relocate(distance)
-    return poseAt(distance)
-  }
+  const [session] = useState(() => new RaceSession())
+  const paused = game.use((state) => state.phase === 'paused')
+  const inMenu = game.use((state) => state.phase === 'menu')
 
   return (
     <>
@@ -39,6 +31,7 @@ export function RaceScene() {
         gravity={PHYSICS.gravity}
         timeStep={PHYSICS.timeStep}
         updatePriority={PHYSICS.updatePriority}
+        paused={paused}
       >
         <Circuit />
         <Vehicle
@@ -46,10 +39,11 @@ export function RaceScene() {
           bodyRef={bodyRef}
           objectRef={carRef}
           telemetryRef={telemetryRef}
-          getResetPose={getResetPose}
-          getSurface={() => surfaceAt(trackerRef.current.offset)}
+          takePlacement={() => session.takePlacement()}
+          readInput={(input) => session.readInput(input)}
+          getSurface={() => session.surface}
         />
-        <RaceDirector carBodyRef={bodyRef} trackerRef={trackerRef} trialRef={trialRef} />
+        <RaceDirector session={session} carBodyRef={bodyRef} telemetryRef={telemetryRef} />
       </Physics>
       {/* Plain ground until the terrain milestone. */}
       <mesh rotation-x={-Math.PI / 2} position-y={12}>
@@ -57,7 +51,11 @@ export function RaceScene() {
         <meshStandardMaterial color="#56643c" />
       </mesh>
       <Sun targetRef={carRef} />
-      <ChaseCamera targetRef={carRef} telemetryRef={telemetryRef} />
+      {inMenu ? (
+        <MenuCamera targetRef={carRef} />
+      ) : (
+        <ChaseCamera targetRef={carRef} telemetryRef={telemetryRef} />
+      )}
     </>
   )
 }

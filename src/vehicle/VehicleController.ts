@@ -9,6 +9,7 @@ import {
   type DriverInput,
   type Surface,
 } from './drivingModel.ts'
+import { revsIn, selectGear } from './gearbox.ts'
 import type { VehicleTelemetry } from './telemetry.ts'
 import { ASSISTS, type VehicleSetup } from './vehicleConfig.ts'
 
@@ -65,6 +66,7 @@ export class VehicleController {
     this.telemetry.speed = 0
     this.telemetry.acceleration = 0
     this.telemetry.steerAngle = 0
+    this.telemetry.gear = 1
   }
 
   step(
@@ -93,6 +95,9 @@ export class VehicleController {
     telemetry.acceleration +=
       ((speed - telemetry.speed) / dt - telemetry.acceleration) * Math.min(1, 8 * dt)
     telemetry.speed = speed
+    telemetry.gear = selectGear(setup.spec, telemetry.gear, speed)
+    telemetry.revs = revsIn(setup.spec, telemetry.gear, speed)
+    telemetry.wheelAngle += (speed * dt) / setup.spec.tyres.radius
     telemetry.braking = input.handbrake || (input.brake && speed > 0.5)
 
     const steerLimit = maxSteerAngle(setup, speed)

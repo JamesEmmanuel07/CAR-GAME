@@ -25,7 +25,7 @@ export function ChaseCamera({ targetRef, telemetryRef }: ChaseCameraProps) {
     forward: new Vector3(),
   })
 
-  useFrame(({ camera }, delta) => {
+  useFrame(({ camera, size }, delta) => {
     if (!targetRef.current) return
     const s = state.current
     targetRef.current.getWorldPosition(s.position)
@@ -56,10 +56,11 @@ export function ChaseCamera({ targetRef, telemetryRef }: ChaseCameraProps) {
 
     const sin = Math.sin(s.heading)
     const cos = Math.cos(s.heading)
+    const scale = size.width < size.height ? CONFIG.portraitScale : 1
     camera.position.set(
-      s.position.x + sin * s.distance,
-      s.groundHeight + CONFIG.height,
-      s.position.z + cos * s.distance,
+      s.position.x + sin * s.distance * scale,
+      s.groundHeight + CONFIG.height * scale,
+      s.position.z + cos * s.distance * scale,
     )
     camera.lookAt(
       s.position.x - sin * CONFIG.lookAhead,

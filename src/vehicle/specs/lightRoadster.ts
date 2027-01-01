@@ -4,7 +4,7 @@ import type { VehicleSpec } from '../vehicleSpec.ts'
  * A light rear-wheel-drive roadster, based on the Mazda MX-5 ND 2.0 (184 PS).
  *
  * Published: power, kerb weight (1052 kg plus a 75 kg driver), length, width,
- * wheelbase, top speed and the reference times.
+ * wheelbase, gear ratios, top speed and the reference times.
  * Estimated: aero, grip, braking, suspension, steering, track width and centre
  * of mass. `usablePower` and `dragArea` are fitted to the reference times.
  */
@@ -29,6 +29,12 @@ export const LIGHT_ROADSTER: VehicleSpec = {
     topSpeed: 219 / 3.6,
     reverseSpeed: 11,
     engineBraking: 0.7,
+  },
+  gearing: {
+    ratios: [5.087, 2.991, 2.035, 1.594, 1.286, 1],
+    finalDrive: 2.866,
+    redline: 7500,
+    idle: 850,
   },
   aero: { dragArea: 0.64, downforceArea: 0 },
   tyres: {

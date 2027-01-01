@@ -37,7 +37,10 @@ export class RouteTracker {
     const s = wrapIndex(best)
     const dx = x - ROUTE.x[s]
     const dz = z - ROUTE.z[s]
-    this.distance = best * ROUTE.spacing + dx * ROUTE.tangentX[s] + dz * ROUTE.tangentZ[s]
+    // A car far from the route must not gain distance from being level with a later part of it.
+    const along = dx * ROUTE.tangentX[s] + dz * ROUTE.tangentZ[s]
+    this.distance =
+      best * ROUTE.spacing + Math.min(Math.max(along, -ROUTE.spacing), ROUTE.spacing)
     this.offset = -dx * ROUTE.tangentZ[s] + dz * ROUTE.tangentX[s]
   }
 }

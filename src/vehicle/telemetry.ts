@@ -7,6 +7,12 @@ export interface VehicleTelemetry {
   /** Front wheel angle. Positive is left. */
   steerAngle: number
   braking: boolean
+  /** 1 and up, or -1 for reverse. */
+  gear: number
+  /** Engine speed as a share of the red line. */
+  revs: number
+  /** How far the wheels have rolled, in radians. */
+  wheelAngle: number
   /** Number of wheels touching the road. */
   groundedWheels: number
   /** Height of each wheel relative to its resting place on the car. */
@@ -18,6 +24,9 @@ export const createTelemetry = (): VehicleTelemetry => ({
   acceleration: 0,
   steerAngle: 0,
   braking: false,
+  gear: 1,
+  revs: 0,
+  wheelAngle: 0,
   groundedWheels: 0,
   wheelOffsets: [0, 0, 0, 0],
 })
