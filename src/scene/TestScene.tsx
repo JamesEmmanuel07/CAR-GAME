@@ -1,17 +1,22 @@
 import { useRef } from 'react'
-import { Physics } from '@react-three/rapier'
+import { Physics, type RapierRigidBody } from '@react-three/rapier'
 import type { Group } from 'three'
 import { ChaseCamera } from '../camera/ChaseCamera.tsx'
 import { PHYSICS } from '../config/physics.ts'
 import { TestTrack } from '../track/TestTrack.tsx'
 import { Vehicle } from '../vehicle/Vehicle.tsx'
-import type { VehicleTelemetry } from '../vehicle/vehicleConfig.ts'
+import { ASPHALT } from '../vehicle/drivingModel.ts'
+import { PLAYER_CAR } from '../vehicle/playerCar.ts'
+import { createTelemetry, type VehicleTelemetry } from '../vehicle/telemetry.ts'
 import { Sun } from './Sun.tsx'
 
-/** Driving prototype: one car on a flat test track. */
+const RESET_POSE = { x: 35, y: 0, z: 20, heading: 0 }
+
+/** Flat test track for checking car handling. Open the game with ?scene=test to use it. */
 export function TestScene() {
   const car = useRef<Group>(null)
-  const telemetryRef = useRef<VehicleTelemetry>({ speed: 0, steerAngle: 0 })
+  const bodyRef = useRef<RapierRigidBody>(null)
+  const telemetryRef = useRef<VehicleTelemetry>(createTelemetry())
 
   return (
     <>
@@ -22,7 +27,14 @@ export function TestScene() {
         updatePriority={PHYSICS.updatePriority}
       >
         <TestTrack />
-        <Vehicle objectRef={car} telemetryRef={telemetryRef} />
+        <Vehicle
+          setup={PLAYER_CAR}
+          bodyRef={bodyRef}
+          objectRef={car}
+          telemetryRef={telemetryRef}
+          getResetPose={() => RESET_POSE}
+          getSurface={() => ASPHALT}
+        />
       </Physics>
       <Sun targetRef={car} />
       <ChaseCamera targetRef={car} telemetryRef={telemetryRef} />

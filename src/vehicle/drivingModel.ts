@@ -1,6 +1,25 @@
-import { VEHICLE } from './vehicleConfig.ts'
+import { ASSISTS, GRAVITY, type VehicleSetup } from './vehicleConfig.ts'
 
-const { drive, steering, wheels } = VEHICLE
+export interface DriverInput {
+  throttle: boolean
+  brake: boolean
+  handbrake: boolean
+  /** 1 is full left, -1 is full right. */
+  steering: number
+}
+
+/** What the tyres are on. */
+export interface Surface {
+  /** Multiplies all tyre grip. */
+  grip: number
+  /** Extra slowing while moving, in m/s². */
+  drag: number
+}
+
+export const ASPHALT: Surface = { grip: 1, drag: 0 }
+
+/** Below this speed in m/s, a pedal for the other direction changes direction instead of braking. */
+const DIRECTION_CHANGE_SPEED = 0.5
 
 /** Moves `current` towards `target` by at most `maxStep`, without overshooting. */
 export function moveTowards(current: number, target: number, maxStep: number) {
@@ -10,43 +29,51 @@ export function moveTowards(current: number, target: number, maxStep: number) {
 
 /** Forward speed after one step of `dt` seconds with the given pedals. */
 export function nextForwardSpeed(
+  setup: VehicleSetup,
   speed: number,
-  throttle: boolean,
-  brake: boolean,
-  handbrake: boolean,
+  input: DriverInput,
+  surface: Surface,
   dt: number,
 ) {
-  if (handbrake) return moveTowards(speed, 0, drive.handbrakeBraking * dt)
-  if (throttle && brake) return moveTowards(speed, 0, drive.braking * dt)
+  const { powertrain } = setup.spec
+  const brakeStep = setup.brakingAcceleration * surface.grip * dt
+  const resistance =
+    setup.dragFactor * speed * speed + setup.rollingAcceleration + (speed === 0 ? 0 : surface.drag)
 
-  if (throttle) {
-    if (speed < 0) return moveTowards(speed, 0, drive.braking * dt)
-    return speed + powerFade(speed, drive.maxSpeed) * drive.acceleration * dt
+  if (input.throttle && input.brake) return moveTowards(speed, 0, brakeStep)
+  if (input.handbrake) {
+    return moveTowards(speed, 0, (ASSISTS.handbrakeBraking * GRAVITY * surface.grip + resistance) * dt)
   }
-  if (brake) {
-    if (speed > 0) return moveTowards(speed, 0, drive.braking * dt)
-    return speed - powerFade(-speed, drive.maxReverseSpeed) * drive.reverseAcceleration * dt
-  }
-  return moveTowards(speed, 0, drive.coastBraking * dt)
-}
 
-/** 1 at standstill, 0 at top speed. */
-function powerFade(speed: number, maxSpeed: number) {
-  return Math.max(0, 1 - (speed / maxSpeed) ** 2)
+  const direction = Number(input.throttle) - Number(input.brake)
+  if (direction === 0) {
+    return moveTowards(speed, 0, (resistance + powertrain.engineBraking) * dt)
+  }
+  const along = speed * direction
+  if (along < -DIRECTION_CHANGE_SPEED) return moveTowards(speed, 0, brakeStep + resistance * dt)
+
+  // Traction limits acceleration at low speed, engine power at high speed.
+  const limit = direction > 0 ? powertrain.topSpeed : powertrain.reverseSpeed
+  const push = Math.min(
+    setup.tractionAcceleration * surface.grip,
+    setup.specificPower / Math.max(along, 1),
+  )
+  const next = along + (push - resistance) * dt
+  return direction * (next > limit ? Math.max(limit, along - resistance * dt) : next)
 }
 
 /** Largest useful front wheel angle: full lock when slow, a few degrees at top speed. */
-export function maxSteerAngle(speed: number) {
-  const gripLimitedAngle = Math.atan(
-    (wheels.wheelbase * steering.corneringAcceleration) / Math.max(speed * speed, 1),
-  )
-  return Math.min(steering.maxAngle, gripLimitedAngle)
+export function maxSteerAngle(setup: VehicleSetup, speed: number) {
+  const { steering, dimensions } = setup.spec
+  const cornering = setup.lateralAcceleration * steering.gripUse
+  const gripLimit = Math.atan((dimensions.wheelbase * cornering) / Math.max(speed * speed, 1))
+  return Math.min(steering.maxAngle, gripLimit)
 }
 
 /**
  * Turning rate from the bicycle model. It is zero at standstill and changes
  * sign in reverse, as in a real car.
  */
-export function yawRateFor(speed: number, steerAngle: number) {
-  return (speed * Math.tan(steerAngle)) / wheels.wheelbase
+export function yawRateFor(setup: VehicleSetup, speed: number, steerAngle: number) {
+  return (speed * Math.tan(steerAngle)) / setup.spec.dimensions.wheelbase
 }

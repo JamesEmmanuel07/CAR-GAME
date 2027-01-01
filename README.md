@@ -3,8 +3,9 @@
 A 3D Android racing game built without a game engine: React, TypeScript, Vite,
 Three.js, React Three Fiber and Rapier physics.
 
-**Status:** driving prototype. One placeholder car on a flat test track, with
-keyboard and touch controls.
+**Status:** time trial in development. One car on a closed 11.6 km circuit with
+hills, runoff areas and barriers. The race interface, scenery and detailed car
+are still to come. The flat test track is at `?scene=test`.
 
 ## Controls
 
@@ -44,20 +45,31 @@ src/
   config/rendering.ts          Mobile quality settings
   config/physics.ts            Physics timestep and gravity
   scene/GameCanvas.tsx         WebGL renderer
-  scene/TestScene.tsx          Puts the car, track, camera and lights together
+  scene/RaceScene.tsx          Puts the circuit, car, race rules and camera together
+  scene/TestScene.tsx          Flat test track for checking handling
   scene/Sun.tsx                Sunlight and shadows that follow the car
   input/driveInput.ts          Shared input state for keyboard and touch
   input/useKeyboardControls.ts Key bindings
   input/TouchControls.tsx      On-screen buttons
-  vehicle/vehicleConfig.ts     All car tuning values
+  vehicle/vehicleSpec.ts       What a car's data sheet contains
+  vehicle/specs/               One file per car
+  vehicle/playerCar.ts         Which car is driven
+  vehicle/vehicleConfig.ts     Turns a spec into physics values; shared assists
   vehicle/drivingModel.ts      Speed and steering maths (pure functions)
-  vehicle/Vehicle.tsx          Rigid body and controller
+  vehicle/VehicleController.ts Suspension, drive, grip and steering forces
+  vehicle/Vehicle.tsx          Rigid body and input
   vehicle/CarModel.tsx         Placeholder visuals
-  camera/cameraConfig.ts       Chase camera tuning values
-  camera/ChaseCamera.tsx       Chase camera
-  track/trackConfig.ts         Track size and obstacle positions
-  track/trackGeometry.ts       Road and line shapes
-  track/TestTrack.tsx          Ground, road, walls and obstacles
+  camera/                      Chase camera and its tuning values
+  track/routeDefinition.ts     The circuit design: corners, heights, structures
+  track/route.ts               Route samples that everything else is built from
+  track/circuitGeometry.ts     Visible road, curbs, runoff and barriers
+  track/trackCollision.ts      Physics road surface and barriers
+  track/surfaces.ts            Grip of asphalt, verge and gravel
+  track/Circuit.tsx            The circuit in the scene
+  track/TestTrack.tsx          Flat test track (with trackConfig, trackGeometry)
+  race/RouteTracker.ts         Finds the car's position along the route
+  race/TimeTrial.ts            Timer and ordered checkpoints
+  race/RaceDirector.tsx        Updates both after every physics step
   styles/global.css            Full-screen, touch-safe page styles
 ```
 
@@ -65,13 +77,24 @@ Add a folder only when its first real feature arrives.
 
 ## How the car works
 
-Rapier simulates one box-shaped body that rests on the ground without friction.
-Before every fixed 1/60 s physics step, `Vehicle.tsx` reads the input and applies
-impulses for drive and braking, sideways grip, and turning. Nothing moves the
-mesh directly. To change the handling, edit `vehicle/vehicleConfig.ts`.
+Rapier simulates one rigid body. Before every fixed 1/60 s physics step,
+`VehicleController` casts a ray down from each wheel for the suspension, then
+applies impulses for drive, braking, sideways grip and steering. Nothing moves
+the mesh directly.
 
-Pitch and roll are locked until the car has suspension, so ramps and slopes will
-not work yet.
+Speed comes from engine power, air drag, rolling resistance and tyre grip, so
+each car reaches its own top speed.
+
+### Adding a car
+
+1. Copy `vehicle/specs/lightRoadster.ts` and fill in the new car's data sheet.
+2. Fit `usablePower` and `dragArea` until the simulated times match `reference`.
+3. Select it in `vehicle/playerCar.ts`.
+
+## Changing the circuit
+
+Edit the corner list in `track/routeDefinition.ts` and raise `ROUTE_VERSION`.
+Road, collision, barriers, runoff and checkpoints are all rebuilt from it.
 
 To use a detailed car model, replace `CarModel.tsx`. Keep the origin on the
 ground at the centre of the car, facing -Z.

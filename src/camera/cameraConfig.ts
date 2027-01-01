@@ -1,8 +1,10 @@
 export const CHASE_CAMERA = {
-  /** Distance behind the car at standstill, and how much is added at top speed. */
-  distance: 6.5,
+  /** Distance behind the car at standstill, and how much is added at high speed. */
+  distance: 6,
   extraDistanceAtTopSpeed: 2,
-  height: 2.8,
+  /** m/s at which the full extra distance applies, whichever car is driven. */
+  fullDistanceSpeed: 60,
+  height: 2.5,
   /** The camera aims at a point this far ahead of the car and above the ground. */
   lookAhead: 3,
   lookHeight: 0.9,

@@ -1,7 +1,7 @@
 import { useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { MathUtils, Vector3, type Group } from 'three'
-import { VEHICLE, type VehicleTelemetry } from '../vehicle/vehicleConfig.ts'
+import type { VehicleTelemetry } from '../vehicle/telemetry.ts'
 import { CHASE_CAMERA as CONFIG } from './cameraConfig.ts'
 
 interface ChaseCameraProps {
@@ -39,7 +39,7 @@ export function ChaseCamera({ targetRef, telemetryRef }: ChaseCameraProps) {
     // Keep the last heading if the car points straight up or down.
     const hasHeading = Math.hypot(s.forward.x, s.forward.z) > 0.2
     const targetHeading = hasHeading ? Math.atan2(-s.forward.x, -s.forward.z) : s.heading
-    const speedRatio = Math.min(Math.abs(telemetryRef.current.speed) / VEHICLE.drive.maxSpeed, 1)
+    const speedRatio = Math.min(Math.abs(telemetryRef.current.speed) / CONFIG.fullDistanceSpeed, 1)
     const targetDistance = CONFIG.distance + CONFIG.extraDistanceAtTopSpeed * speedRatio
 
     if (snap) {
