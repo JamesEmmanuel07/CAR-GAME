@@ -4,7 +4,8 @@ import type { Group } from 'three'
 import { ChaseCamera } from '../camera/ChaseCamera.tsx'
 import { MenuCamera } from '../camera/MenuCamera.tsx'
 import { PHYSICS } from '../config/physics.ts'
-import { RENDERING } from '../config/rendering.ts'
+import { Landscape } from '../environment/Landscape.tsx'
+import { VehicleShading } from '../environment/lighting/VehicleShading.tsx'
 import { game } from '../game/gameState.ts'
 import { RaceDirector } from '../race/RaceDirector.tsx'
 import { RaceSession } from '../race/RaceSession.ts'
@@ -12,7 +13,6 @@ import { Circuit } from '../track/Circuit.tsx'
 import { PLAYER_CAR } from '../vehicle/playerCar.ts'
 import { createTelemetry, type VehicleTelemetry } from '../vehicle/telemetry.ts'
 import { Vehicle } from '../vehicle/Vehicle.tsx'
-import { Sun } from './Sun.tsx'
 
 /** The time trial: one car on the full circuit. */
 export function RaceScene() {
@@ -25,8 +25,6 @@ export function RaceScene() {
 
   return (
     <>
-      <fog attach="fog" args={[RENDERING.skyColor, 250, 2200]} />
-      <hemisphereLight args={['#ffffff', '#55604a', 1.2]} />
       <Physics
         gravity={PHYSICS.gravity}
         timeStep={PHYSICS.timeStep}
@@ -45,12 +43,8 @@ export function RaceScene() {
         />
         <RaceDirector session={session} carBodyRef={bodyRef} telemetryRef={telemetryRef} />
       </Physics>
-      {/* Plain ground until the terrain milestone. */}
-      <mesh rotation-x={-Math.PI / 2} position-y={12}>
-        <planeGeometry args={[9000, 9000]} />
-        <meshStandardMaterial color="#56643c" />
-      </mesh>
-      <Sun targetRef={carRef} />
+      <VehicleShading targetRef={carRef} />
+      <Landscape targetRef={carRef} />
       {inMenu ? (
         <MenuCamera targetRef={carRef} />
       ) : (

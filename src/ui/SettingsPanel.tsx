@@ -5,6 +5,7 @@ import { useMenuKeys } from './useMenuKeys.ts'
 
 const LABELS: { [K in keyof Settings]: { title: string; help: string } } = {
   resolution: { title: 'Resolution', help: 'Lower runs faster' },
+  scenery: { title: 'Scenery', help: 'Lower draws less landscape' },
   shadows: { title: 'Shadows', help: 'Off runs faster' },
   touchControls: { title: 'Touch controls', help: 'Auto shows them on touch screens' },
 }
@@ -69,6 +70,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     <section className="menu__main settings" ref={panelRef} aria-label="Settings">
       <h2 className="heading">Settings</h2>
       <Choice setting="resolution" />
+      <Choice setting="scenery" />
       <Choice setting="shadows" />
       <Choice setting="touchControls" />
       <ClearBest />

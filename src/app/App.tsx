@@ -1,8 +1,9 @@
 import { useEffect } from 'react'
 import { game } from '../game/gameState.ts'
-import { isTestScene } from '../game/launchOptions.ts'
+import { isInspectScene, isTestScene, showStats } from '../game/launchOptions.ts'
 import { TouchControls } from '../input/TouchControls.tsx'
 import { useKeyboardControls } from '../input/useKeyboardControls.ts'
+import { PerformancePanel } from '../performance/PerformancePanel.tsx'
 import { GameCanvas } from '../scene/GameCanvas.tsx'
 import { GameInterface } from '../ui/GameInterface.tsx'
 
@@ -21,7 +22,9 @@ export function App() {
   return (
     <>
       <GameCanvas />
-      {isTestScene ? <TouchControls mode="auto" /> : <GameInterface />}
+      {isTestScene && <TouchControls mode="auto" />}
+      {!isTestScene && !isInspectScene && <GameInterface />}
+      {showStats && <PerformancePanel />}
     </>
   )
 }

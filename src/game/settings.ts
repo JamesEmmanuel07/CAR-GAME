@@ -4,6 +4,8 @@ import { readStored, writeStored } from './storage.ts'
 export const SETTING_OPTIONS = {
   /** Highest device pixel ratio to render at. */
   resolution: ['low', 'medium', 'high'],
+  /** How much landscape is drawn, and how finely. */
+  scenery: ['low', 'medium', 'high'],
   shadows: ['off', 'on'],
   touchControls: ['auto', 'on', 'off'],
 } as const
@@ -13,7 +15,7 @@ export type Settings = {
 }
 
 const KEY = 'racing-game:settings'
-const DEFAULTS: Settings = { resolution: 'high', shadows: 'on', touchControls: 'auto' }
+const DEFAULTS: Settings = { resolution: 'high', scenery: 'medium', shadows: 'on', touchControls: 'auto' }
 
 function load(): Settings {
   const stored = readStored(KEY)
@@ -25,6 +27,7 @@ function load(): Settings {
     if (valid) settings[key] = values[key] as Settings[K]
   }
   pick('resolution')
+  pick('scenery')
   pick('shadows')
   pick('touchControls')
   return settings

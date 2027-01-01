@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { worldLoading } from '../environment/loading.ts'
 import { game } from '../game/gameState.ts'
 import { IDENTITY } from '../game/identity.ts'
 import { bestLap } from '../race/records.ts'
@@ -50,6 +51,24 @@ function CarFacts() {
   )
 }
 
+/** Starts the race once the landscape has been built, and shows progress until then. */
+function PlayButton() {
+  const percent = worldLoading.use((share) => Math.floor(share * 100))
+  const ready = percent >= 100
+  return (
+    <button
+      type="button"
+      className="button button--primary"
+      data-primary
+      // Still focusable while loading, so that Enter works as soon as it is ready.
+      aria-disabled={!ready}
+      onClick={() => ready && game.dispatch({ type: 'start' })}
+    >
+      {ready ? 'Play' : `Loading ${percent}%`}
+    </button>
+  )
+}
+
 function Home({ onSettings }: { onSettings: () => void }) {
   const best = bestLap.use((record) => record)
   const menuRef = useMenuKeys<HTMLDivElement>()
@@ -68,14 +87,7 @@ function Home({ onSettings }: { onSettings: () => void }) {
         <strong>{best ? formatTime(best.time) : 'Not set yet'}</strong>
       </div>
       <nav className="actions">
-        <button
-          type="button"
-          className="button button--primary"
-          data-primary
-          onClick={() => game.dispatch({ type: 'start' })}
-        >
-          Play
-        </button>
+        <PlayButton />
         <button type="button" className="button" onClick={onSettings}>
           Settings
         </button>
