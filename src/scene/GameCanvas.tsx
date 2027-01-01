@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import { Canvas } from '@react-three/fiber'
 import { RENDERING } from '../config/rendering.ts'
 import { TestScene } from './TestScene.tsx'
@@ -9,11 +10,14 @@ export function GameCanvas() {
       shadows="percentage"
       dpr={RENDERING.dpr}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
-      camera={{ position: [5, 4, 7], fov: 55, near: 0.1, far: 200 }}
+      camera={{ fov: 60, near: 0.5, far: 350 }}
       fallback={<p>WebGL is not available on this device.</p>}
     >
       <color attach="background" args={[RENDERING.skyColor]} />
-      <TestScene />
+      {/* Suspends while the Rapier WebAssembly module loads. */}
+      <Suspense fallback={null}>
+        <TestScene />
+      </Suspense>
     </Canvas>
   )
 }

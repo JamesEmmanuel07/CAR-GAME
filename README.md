@@ -1,10 +1,22 @@
 # Car Game
 
 A 3D Android racing game built without a game engine: React, TypeScript, Vite,
-Three.js and React Three Fiber.
+Three.js, React Three Fiber and Rapier physics.
 
-**Status:** foundation only. The app shows a test scene (a rotating box on a
-ground plane); there is no gameplay yet.
+**Status:** driving prototype. One placeholder car on a flat test track, with
+keyboard and touch controls.
+
+## Controls
+
+| Action          | Keyboard          | Touch        |
+| --------------- | ----------------- | ------------ |
+| Accelerate      | W / Arrow Up      | ▲            |
+| Brake, reverse  | S / Arrow Down    | ▼            |
+| Steer           | A D / Arrow keys  | ◀ ▶          |
+| Handbrake       | Space             | -            |
+| Reset the car   | R                 | Reset        |
+
+Touch buttons appear only on devices with a touch screen.
 
 ## Requirements
 
@@ -27,26 +39,52 @@ ground plane); there is no gameplay yet.
 
 ```
 src/
-  main.tsx              React entry point
-  app/App.tsx           Top-level composition (canvas now, UI overlays later)
-  config/rendering.ts   Mobile quality settings
-  scene/GameCanvas.tsx  WebGL renderer and camera
-  scene/TestScene.tsx   Temporary test content
-  styles/global.css     Full-screen, touch-safe page styles
+  main.tsx                     React entry point
+  app/App.tsx                  Canvas, touch controls and keyboard listener
+  config/rendering.ts          Mobile quality settings
+  config/physics.ts            Physics timestep and gravity
+  scene/GameCanvas.tsx         WebGL renderer
+  scene/TestScene.tsx          Puts the car, track, camera and lights together
+  scene/Sun.tsx                Sunlight and shadows that follow the car
+  input/driveInput.ts          Shared input state for keyboard and touch
+  input/useKeyboardControls.ts Key bindings
+  input/TouchControls.tsx      On-screen buttons
+  vehicle/vehicleConfig.ts     All car tuning values
+  vehicle/drivingModel.ts      Speed and steering maths (pure functions)
+  vehicle/Vehicle.tsx          Rigid body and controller
+  vehicle/CarModel.tsx         Placeholder visuals
+  camera/cameraConfig.ts       Chase camera tuning values
+  camera/ChaseCamera.tsx       Chase camera
+  track/trackConfig.ts         Track size and obstacle positions
+  track/trackGeometry.ts       Road and line shapes
+  track/TestTrack.tsx          Ground, road, walls and obstacles
+  styles/global.css            Full-screen, touch-safe page styles
 ```
 
-Add a folder only when its first real feature arrives (for example `vehicle/`,
-`track/`, `input/`, `ui/`).
+Add a folder only when its first real feature arrives.
+
+## How the car works
+
+Rapier simulates one box-shaped body that rests on the ground without friction.
+Before every fixed 1/60 s physics step, `Vehicle.tsx` reads the input and applies
+impulses for drive and braking, sideways grip, and turning. Nothing moves the
+mesh directly. To change the handling, edit `vehicle/vehicleConfig.ts`.
+
+Pitch and roll are locked until the car has suspension, so ramps and slopes will
+not work yet.
+
+To use a detailed car model, replace `CarModel.tsx`. Keep the origin on the
+ground at the centre of the car, facing -Z.
 
 ## Conventions
 
 - Per-frame work goes in `useFrame` and mutates refs. Do not call React state
   setters every frame.
-- Multiply movement by `delta` so speed does not depend on refresh rate.
+- Physics code runs in `useBeforePhysicsStep` and uses `PHYSICS.timeStep`. Other
+  movement is multiplied by `delta`, so speed does not depend on refresh rate.
 - Put settings that affect GPU cost in `config/rendering.ts`.
 
 ## Dependency notes
 
 - React is held at 19.3.x because React Three Fiber 9.8 requires React < 19.4.
-- Rapier, Drei and Capacitor are planned but not installed until a feature
-  needs them.
+- Drei and Capacitor are planned but not installed until a feature needs them.

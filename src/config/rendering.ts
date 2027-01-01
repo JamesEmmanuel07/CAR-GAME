@@ -6,5 +6,7 @@ export const RENDERING = {
    */
   dpr: [1, 1.5] as [number, number],
   shadowMapSize: 1024,
+  /** Shadows are drawn within this many metres of the car. */
+  shadowRange: 14,
   skyColor: '#9fc5e8',
 } as const

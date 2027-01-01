@@ -1,34 +1,31 @@
 import { useRef } from 'react'
-import { useFrame } from '@react-three/fiber'
-import type { Mesh } from 'three'
-import { RENDERING } from '../config/rendering.ts'
+import { Physics } from '@react-three/rapier'
+import type { Group } from 'three'
+import { ChaseCamera } from '../camera/ChaseCamera.tsx'
+import { PHYSICS } from '../config/physics.ts'
+import { TestTrack } from '../track/TestTrack.tsx'
+import { Vehicle } from '../vehicle/Vehicle.tsx'
+import type { VehicleTelemetry } from '../vehicle/vehicleConfig.ts'
+import { Sun } from './Sun.tsx'
 
-/** Proves rendering, lighting, shadows and the frame loop work. Replace with the first track. */
+/** Driving prototype: one car on a flat test track. */
 export function TestScene() {
-  const box = useRef<Mesh>(null)
-
-  // Scale by delta so speed is the same on 60, 90 and 120 Hz displays.
-  useFrame((_, delta) => {
-    if (box.current) box.current.rotation.y += delta * 0.8
-  })
+  const car = useRef<Group>(null)
+  const telemetryRef = useRef<VehicleTelemetry>({ speed: 0, steerAngle: 0 })
 
   return (
     <>
       <hemisphereLight args={['#ffffff', '#55604a', 1.2]} />
-      <directionalLight
-        position={[6, 10, 4]}
-        intensity={2}
-        castShadow
-        shadow-mapSize={[RENDERING.shadowMapSize, RENDERING.shadowMapSize]}
-      />
-      <mesh ref={box} position={[0, 1, 0]} castShadow>
-        <boxGeometry args={[1.5, 1.5, 1.5]} />
-        <meshStandardMaterial color="#d62828" />
-      </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[40, 40]} />
-        <meshStandardMaterial color="#5b6b4f" />
-      </mesh>
+      <Physics
+        gravity={PHYSICS.gravity}
+        timeStep={PHYSICS.timeStep}
+        updatePriority={PHYSICS.updatePriority}
+      >
+        <TestTrack />
+        <Vehicle objectRef={car} telemetryRef={telemetryRef} />
+      </Physics>
+      <Sun targetRef={car} />
+      <ChaseCamera targetRef={car} telemetryRef={telemetryRef} />
     </>
   )
 }
