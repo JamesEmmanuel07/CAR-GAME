@@ -4,13 +4,14 @@ import type { Group } from 'three'
 import { ChaseCamera } from '../camera/ChaseCamera.tsx'
 import { MenuCamera } from '../camera/MenuCamera.tsx'
 import { PHYSICS } from '../config/physics.ts'
+import { Effects } from '../effects/Effects.tsx'
 import { Landscape } from '../environment/Landscape.tsx'
 import { VehicleShading } from '../environment/lighting/VehicleShading.tsx'
 import { game } from '../game/gameState.ts'
 import { RaceDirector } from '../race/RaceDirector.tsx'
 import { RaceSession } from '../race/RaceSession.ts'
 import { Circuit } from '../track/Circuit.tsx'
-import { PLAYER_CAR } from '../vehicle/playerCar.ts'
+import { PLAYER_CAR, PLAYER_CAR_VISUAL } from '../vehicle/playerCar.ts'
 import { createTelemetry, type VehicleTelemetry } from '../vehicle/telemetry.ts'
 import { Vehicle } from '../vehicle/Vehicle.tsx'
 
@@ -34,12 +35,14 @@ export function RaceScene() {
         <Circuit />
         <Vehicle
           setup={PLAYER_CAR}
+          visual={PLAYER_CAR_VISUAL}
           bodyRef={bodyRef}
           objectRef={carRef}
           telemetryRef={telemetryRef}
           takePlacement={() => session.takePlacement()}
           readInput={(input) => session.readInput(input)}
           getSurface={() => session.surface}
+          surfaceUnder={session.surfaceUnder}
         />
         <RaceDirector session={session} carBodyRef={bodyRef} telemetryRef={telemetryRef} />
       </Physics>
@@ -50,6 +53,16 @@ export function RaceScene() {
       ) : (
         <ChaseCamera targetRef={carRef} telemetryRef={telemetryRef} />
       )}
+      <Effects
+        landscape
+        car={{
+          objectRef: carRef,
+          telemetryRef,
+          setup: PLAYER_CAR,
+          visual: PLAYER_CAR_VISUAL,
+          barrierMaterial: session.barrierMaterial,
+        }}
+      />
     </>
   )
 }

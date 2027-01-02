@@ -6,8 +6,8 @@ import { GroundBuilder } from './groundGeometry.ts'
 import { nearestRoad, terrainHeight } from './heightField.ts'
 import type { TerrainGrid } from './terrainGrid.ts'
 
-/** Grid cells per vertex at each level of detail: 8 m, 16 m and 32 m. */
-export const TERRAIN_LEVELS = [1, 2, 4] as const
+/** Grid cells per vertex at each level of detail: 8 m, 16 m, 32 m and 64 m. */
+export const TERRAIN_LEVELS = [1, 2, 4, 8] as const
 
 const CELLS = WORLD.chunk / WORLD.cell
 

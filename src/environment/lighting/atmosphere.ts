@@ -33,6 +33,10 @@ const FOG_FRAGMENT = /* glsl */ `
   float haze = 1.0 - exp(-start * fogDistance * path);
   vec3 behind = skyLight(normalize(vec3(fogDirection.x, max(fogDirection.y, 0.0) * 0.6 + 0.03, fogDirection.z)));
   gl_FragColor.rgb = mix(gl_FragColor.rgb, behind, haze);
+  #ifdef OPAQUE
+  // Alpha holds the share of ambient light, and haze is not light from the surface.
+  gl_FragColor.a *= 1.0 - haze;
+  #endif
 }
 #endif
 `

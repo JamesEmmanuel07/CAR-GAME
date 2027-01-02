@@ -9,12 +9,16 @@ import {
   type DriverInput,
   type Surface,
 } from './drivingModel.ts'
-import { revsIn, selectGear } from './gearbox.ts'
+import { driveAcceleration, revsIn, selectGear } from './gearbox.ts'
 import type { VehicleTelemetry } from './telemetry.ts'
 import { ASSISTS, type VehicleSetup } from './vehicleConfig.ts'
+import { hardestManoeuvre, updateWheelSlip, type SurfaceUnder } from './wheelContact.ts'
 
 const ZERO = { x: 0, y: 0, z: 0 }
 const WORLD_UP = new Vector3(0, 1, 0)
+/** Impacts kept until someone shows them, and the smallest worth keeping in m/s. */
+const MAX_IMPACTS = 6
+const SMALLEST_IMPACT = 0.35
 
 /** A place to put the car. */
 export interface Pose {
@@ -50,10 +54,18 @@ export class VehicleController {
   private readonly pointVelocity = new Vector3()
   private readonly impulse = new Vector3()
   private readonly torque = new Vector3()
+  /** Seconds until the gear change under way is finished. */
+  private shifting = 0
+  /** Velocity at the end of the last step's controls, or null after the car was moved. */
+  private expected: Vector3 | null = null
+  private readonly lastVelocity = new Vector3()
+  private readonly change = new Vector3()
+  private readonly hardest: number
 
   constructor(rapier: RapierContext['rapier'], setup: VehicleSetup, telemetry: VehicleTelemetry) {
     this.setup = setup
     this.telemetry = telemetry
+    this.hardest = hardestManoeuvre(setup)
     this.ray = new rapier.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 })
   }
 
@@ -67,13 +79,18 @@ export class VehicleController {
     this.telemetry.acceleration = 0
     this.telemetry.steerAngle = 0
     this.telemetry.gear = 1
+    this.shifting = 0
+    this.expected = null
+    for (const wheel of this.telemetry.wheels) wheel.slip = wheel.slide = wheel.heat = 0
   }
 
+  /** `surfaceUnder` tells what each wheel stands on. It only affects what the telemetry reports. */
   step(
     world: RapierContext['world'],
     body: RapierRigidBody,
     input: DriverInput,
     surface: Surface,
+    surfaceUnder?: SurfaceUnder,
   ) {
     const { rotation, forward, right, up, normal, velocity, spin, impulse, telemetry, setup } = this
     const dt = PHYSICS.timeStep
@@ -84,6 +101,7 @@ export class VehicleController {
     up.set(0, 1, 0).applyQuaternion(rotation)
     velocity.copy(body.linvel())
     spin.copy(body.angvel())
+    this.noticeImpact(world, body)
     this.limitTiltRate(body)
 
     this.applySuspension(world, body)
@@ -95,9 +113,14 @@ export class VehicleController {
     telemetry.acceleration +=
       ((speed - telemetry.speed) / dt - telemetry.acceleration) * Math.min(1, 8 * dt)
     telemetry.speed = speed
-    telemetry.gear = selectGear(setup.spec, telemetry.gear, speed)
+    const gear = selectGear(setup.spec, telemetry.gear, speed)
+    this.shifting = Math.max(0, this.shifting - dt)
+    // Only changes up interrupt the drive noticeably.
+    if (gear > telemetry.gear && telemetry.gear > 0) this.shifting = setup.spec.gearing.shiftTime
+    telemetry.gear = gear
     telemetry.revs = revsIn(setup.spec, telemetry.gear, speed)
     telemetry.wheelAngle += (speed * dt) / setup.spec.tyres.radius
+    telemetry.throttle = input.throttle && !input.brake && !input.handbrake
     telemetry.braking = input.handbrake || (input.brake && speed > 0.5)
 
     const steerLimit = maxSteerAngle(setup, speed)
@@ -106,15 +129,18 @@ export class VehicleController {
       input.steering * steerLimit,
       (steerLimit / setup.spec.steering.timeToFullLock) * dt,
     )
-    if (!grounded) return
+    if (!grounded) {
+      for (const wheel of telemetry.wheels) wheel.slip = wheel.slide = 0
+      return
+    }
 
     // Act along the road surface, so hills do not turn drive into lift.
     forward.addScaledVector(normal, -forward.dot(normal)).normalize()
     right.crossVectors(forward, normal)
     const roadSpeed = forward.dot(velocity)
     const sidewaysSpeed = right.dot(velocity)
-    const driveChange =
-      nextForwardSpeed(setup, roadSpeed, input, surface, dt) - roadSpeed
+    const drive = this.shifting > 0 ? 0 : driveAcceleration(setup, gear, roadSpeed)
+    const driveChange = nextForwardSpeed(setup, roadSpeed, input, surface, drive, dt) - roadSpeed
     // Cancel sideways sliding, but only as fast as the tyres can manage.
     const gripStep =
       setup.lateralAcceleration * surface.grip * (input.handbrake ? ASSISTS.handbrakeGrip : 1) * dt
@@ -130,6 +156,15 @@ export class VehicleController {
     body.applyImpulse(impulse, true)
 
     const yawRate = up.dot(spin)
+    if (surfaceUnder) for (const wheel of telemetry.wheels) wheel.surface = surfaceUnder(wheel.x, wheel.z)
+    updateWheelSlip(
+      telemetry.wheels,
+      setup,
+      input,
+      surface,
+      { forward: roadSpeed, right: sidewaysSpeed, yaw: yawRate, steerAngle: telemetry.steerAngle, drive },
+      dt,
+    )
     const yawTarget =
       yawRateFor(setup, roadSpeed, telemetry.steerAngle) *
       (input.handbrake ? ASSISTS.handbrakeYawBoost : 1)
@@ -167,7 +202,13 @@ export class VehicleController {
       )
       const length = hit ? hit.timeOfImpact : reach
       telemetry.wheelOffsets[i] = suspension.mountHeight - length
+      const state = telemetry.wheels[i]
+      state.touching = hit !== null
+      state.load = 0
       if (!hit) continue
+      state.x = mount.x - up.x * length
+      state.y = mount.y - up.y * length
+      state.z = mount.z - up.z * length
 
       telemetry.groundedWheels++
       normal.x += hit.normal.x
@@ -179,11 +220,46 @@ export class VehicleController {
         suspension.stiffness * Math.max(0, suspension.springLength - length) -
         suspension.damping * pointVelocity.dot(up)
       if (force > 0) {
+        state.load = Math.min((force * wheels.length) / (this.setup.mass * 9.81), 3)
         impulse.copy(up).multiplyScalar(force * PHYSICS.timeStep)
         body.applyImpulseAtPoint(impulse, mount, true)
       }
     }
     normal.normalize()
+  }
+
+  /**
+   * Tyres can only change the car's speed so much in one step. More than that
+   * means it hit something, and the physics engine knows where.
+   */
+  private noticeImpact(world: RapierContext['world'], body: RapierRigidBody) {
+    const { velocity, lastVelocity, change, telemetry } = this
+    const known = this.expected !== null
+    change.subVectors(velocity, lastVelocity).setY(0)
+    lastVelocity.copy(velocity)
+    this.expected = lastVelocity
+    const speed = change.length() - this.hardest * PHYSICS.timeStep
+    if (!known || speed < SMALLEST_IMPACT || body.numColliders() === 0) return
+
+    change.normalize()
+    const own = body.collider(0)
+    let found = false
+    world.contactPairsWith(own, (other) => {
+      if (found) return
+      world.contactPair(own, other, (manifold) => {
+        for (let i = 0; i < manifold.numSolverContacts() && !found; i++) {
+          const point = manifold.solverContactPoint(i)
+          const normal = manifold.normal()
+          // The road also touches the car, but pushes it up and not to the side.
+          if (!point || Math.abs(normal.y) > 0.7) continue
+          found = true
+          const along = Math.abs(velocity.x * change.z - velocity.z * change.x)
+          const impact = { x: point.x, y: point.y, z: point.z, normalX: change.x, normalZ: change.z, speed, scrape: along }
+          if (telemetry.impacts.length >= MAX_IMPACTS) telemetry.impacts.shift()
+          telemetry.impacts.push(impact)
+        }
+      })
+    })
   }
 
   /** Slows pitch and roll to the assist limit. Turning is not affected. */

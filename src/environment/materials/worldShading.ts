@@ -1,13 +1,23 @@
 import {
+  CubeTexture,
+  DataTexture,
+  Matrix4,
   ShaderChunk,
+  Vector4,
   type DataArrayTexture,
-  type DataTexture,
   type Material,
   type Texture,
   type WebGLProgramParametersWithUniforms,
 } from 'three'
 import { poseAt, ROUTE, type Span } from '../../track/route.ts'
 import { SUN, WORLD } from '../environmentConfig.ts'
+
+const nothing = new DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1)
+nothing.needsUpdate = true
+const nothingAround = new CubeTexture()
+/** Stand-ins for the mirrored pictures. Used while those are being drawn and when reflections are off. */
+export const NO_MIRROR: Texture = nothing
+export const NO_SURROUNDINGS: Texture = nothingAround
 
 /**
  * Values shared by every material in the landscape. Materials hold references
@@ -22,6 +32,26 @@ export const worldUniforms = {
   /** Centre and half-width of the area with real-time shadows, as x, z, metres. */
   shadowArea: { value: [0, 0, 0] as [number, number, number] },
   time: { value: 0 },
+  /**
+   * 1 stores how much of each pixel's light is ambient in its alpha, so that
+   * ambient occlusion can darken only that part. 0 stores solid alpha.
+   */
+  recordAmbient: { value: 1 },
+  /** Strength of sunlight shining through leaves. */
+  leafLight: { value: 1 },
+  /** The view from below the road: surroundings, and the car alone with its outline in alpha. */
+  roadMirror: { value: NO_MIRROR },
+  carMirror: { value: NO_MIRROR },
+  roadMirrorMatrix: { value: new Matrix4() },
+  carMirrorMatrix: { value: new Matrix4() },
+  /** The plane that the road is mirrored in. Its normal is zero while there is none. */
+  roadPlane: { value: new Vector4() },
+  lakeMirror: { value: NO_MIRROR },
+  lakeMirrorMatrix: { value: new Matrix4() },
+  lakeMirrored: { value: 0 },
+  /** What surrounds the car, in every direction. */
+  surroundings: { value: NO_SURROUNDINGS },
+  surroundingsShare: { value: 0 },
 }
 
 /** Height of the shadow map's area compared with its width, as seen from the sun. */
@@ -37,7 +67,8 @@ export const TUNNEL_LIGHT = {
   strength: 1.35,
 }
 
-const LIGHT_MAP_PARS = /* glsl */ `
+/** `bakedLight(xz)`. Needs the uniforms of `worldUniforms`. */
+export const LIGHT_MAP_PARS = /* glsl */ `
 uniform sampler2D bakedLightMap;
 uniform vec3 shadowArea;
 /** x: direct sun, y: light from the sky. Near the car, real-time shadows replace the baked tree shadows. */
@@ -71,7 +102,8 @@ const tunnelLength = (ROUTE.tunnel.to - ROUTE.tunnel.from).toFixed(2)
 const bridgeLength = (ROUTE.bridge.to - ROUTE.bridge.from).toFixed(2)
 const deckHeight = Math.min(poseAt(ROUTE.bridge.from).y, poseAt(ROUTE.bridge.to).y)
 
-const STRUCTURE_PARS = /* glsl */ `
+/** `structureLight(position, sun, sky, lamps)`. Goes after `LIGHT_MAP_PARS`. */
+export const STRUCTURE_PARS = /* glsl */ `
 ${alongStructure('alongTunnel', ROUTE.tunnel)}
 ${alongStructure('alongBridge', ROUTE.bridge)}
 /**
@@ -112,6 +144,13 @@ export interface WorldShading {
   metalness?: string
   /** Adjusts `normal`, in view space. */
   normal?: string
+  /** Runs for the sun after its shadow is known. `directLight.color` is the light that arrives. */
+  direct?: string
+  /**
+   * Replaces the sky in reflections: changes `radiance` and `clearcoatRadiance`, sets
+   * `mirrored` to the share that was replaced, and may add to `mirrorLight`.
+   */
+  reflection?: string
   uniforms?: Record<string, { value: unknown }>
   /** Must be different for materials whose shader code differs. */
   key: string
@@ -123,10 +162,14 @@ const replace = (source: string, chunk: string, code: string) => {
   return source.replace(include, code)
 }
 
-const LIT = ShaderChunk.lights_fragment_begin.replace(
-  'getDirectionalLightInfo( directionalLight, directLight );',
-  'getDirectionalLightInfo( directionalLight, directLight );\n directLight.color *= sunShare;',
-)
+const SUN_INFO = 'getDirectionalLightInfo( directionalLight, directLight );'
+
+/** The lighting code of three.js with the sun dimmed by `sunShare`. */
+function litBy(direct = '') {
+  const [before, after] = ShaderChunk.lights_fragment_begin.split(SUN_INFO)
+  if (after === undefined) throw new Error('The lights of three.js have changed')
+  return `${before}${SUN_INFO}\n directLight.color *= sunShare;${after.replace('RE_Direct(', `${direct}\n RE_Direct(`)}`
+}
 
 /**
  * Adds the landscape's own shading to a standard three.js material: baked
@@ -157,6 +200,7 @@ export function shadeWorld<T extends Material>(material: T, shading: WorldShadin
       varying vec3 vWorld;
       uniform sampler2D noiseMap;
       uniform float time;
+      uniform float recordAmbient;
       ${LIGHT_MAP_PARS}
       ${STRUCTURE_PARS}
       ${shading.fragmentPars ?? ''}`,
@@ -178,16 +222,32 @@ export function shadeWorld<T extends Material>(material: T, shading: WorldShadin
       float skyShare = 1.0;
       float gloss = 1.0;
       vec3 extraLight = vec3(0.0);
+      float mirrored = 0.0;
+      vec3 mirrorLight = vec3(0.0);
       ${shading.light}
-      ${LIT}`,
+      ${litBy(shading.direct)}`,
     )
+    if (shading.reflection) {
+      fragment = replace(fragment, 'lights_fragment_maps', `#include <lights_fragment_maps>\n${shading.reflection}`)
+    }
     fragment = replace(
       fragment,
       'aomap_fragment',
       `reflectedLight.indirectDiffuse *= skyShare;
-      reflectedLight.indirectSpecular *= skyShare * gloss;
+      // Mirrored surroundings are already dark where little light arrives.
+      reflectedLight.indirectSpecular *= mix(skyShare, 1.0, mirrored) * gloss;
       reflectedLight.directSpecular *= gloss;
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * extraLight;`,
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * extraLight;
+      reflectedLight.indirectSpecular += mirrorLight;
+      float ambientPart = dot(reflectedLight.indirectDiffuse + reflectedLight.indirectSpecular * 0.5, vec3(0.3, 0.59, 0.11));`,
+    )
+    fragment = replace(
+      fragment,
+      'opaque_fragment',
+      `#include <opaque_fragment>
+      #ifdef OPAQUE
+      gl_FragColor.a = mix(1.0, clamp(ambientPart / (dot(outgoingLight, vec3(0.3, 0.59, 0.11)) + 1e-4), 0.0, 1.0), recordAmbient);
+      #endif`,
     )
     shader.fragmentShader = fragment
   }

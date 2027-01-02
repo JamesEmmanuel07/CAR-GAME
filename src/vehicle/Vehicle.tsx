@@ -8,15 +8,19 @@ import {
   type RapierRigidBody,
 } from '@react-three/rapier'
 import type { Group } from 'three'
-import { CarModel } from './CarModel.tsx'
 import type { DriverInput, Surface } from './drivingModel.ts'
 import type { VehicleTelemetry } from './telemetry.ts'
 import { ASSISTS, type VehicleSetup } from './vehicleConfig.ts'
 import { VehicleController, type Pose } from './VehicleController.ts'
+import type { SurfaceUnder } from './wheelContact.ts'
+import { VehicleModel } from './visual/VehicleModel.tsx'
+import type { VehicleVisual } from './visual/vehicleVisual.ts'
 
 interface VehicleProps {
   /** Which car this is. Changing it needs a new `key`. */
   setup: VehicleSetup
+  /** What it looks like. It has no effect on the physics. */
+  visual: VehicleVisual
   bodyRef: RefObject<RapierRigidBody | null>
   /** Follows the interpolated body, for the camera and lights. */
   objectRef: RefObject<Group | null>
@@ -27,17 +31,21 @@ interface VehicleProps {
   readInput: (input: DriverInput) => void
   /** Called every physics step. */
   getSurface: () => Surface
+  /** What a point of the ground is made of, for what the tyres throw up. */
+  surfaceUnder?: SurfaceUnder
 }
 
 /** Connects the physics controller and car model to the scene. */
 export function Vehicle({
   setup,
+  visual,
   bodyRef,
   objectRef,
   telemetryRef,
   takePlacement,
   readInput,
   getSurface,
+  surfaceUnder,
 }: VehicleProps) {
   const controllerRef = useRef<VehicleController>(null)
   const inputRef = useRef<DriverInput>({
@@ -57,7 +65,7 @@ export function Vehicle({
     const placement = takePlacement()
     if (placement) controllerRef.current.placeAt(body, placement)
     readInput(inputRef.current)
-    controllerRef.current.step(world, body, inputRef.current, getSurface())
+    controllerRef.current.step(world, body, inputRef.current, getSurface(), surfaceUnder)
   })
 
   return (
@@ -83,7 +91,7 @@ export function Vehicle({
         restitution={0}
       />
       <group ref={objectRef} name="vehicle">
-        <CarModel setup={setup} telemetryRef={telemetryRef} />
+        <VehicleModel setup={setup} visual={visual} telemetryRef={telemetryRef} />
       </group>
     </RigidBody>
   )

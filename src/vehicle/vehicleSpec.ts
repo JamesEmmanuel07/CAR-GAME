@@ -1,3 +1,8 @@
+export interface PerAxle {
+  front: number
+  rear: number
+}
+
 /**
  * What makes one car different from another, in the terms a real data sheet
  * uses. The physics controller contains no numbers for any particular car: it
@@ -13,8 +18,8 @@ export interface VehicleSpec {
     width: number
     height: number
     wheelbase: number
-    /** Distance between the left and right wheel centres. */
-    trackWidth: number
+    /** Distance between the left and right wheel centres on each axle. */
+    trackWidth: PerAxle
     clearance: number
     centerOfMassHeight: number
   }
@@ -23,13 +28,14 @@ export interface VehicleSpec {
   /** Share of the weight on the front wheels when parked. */
   frontWeight: number
   powertrain: {
-    /** Peak engine power. */
+    /** Peak engine power, shown in the menu. */
     power: number
-    /**
-     * Share of peak power that reaches the road on average, after transmission
-     * losses, gear changes and time spent away from peak revs.
-     */
-    usablePower: number
+    /** Full-throttle torque in Nm at rising engine speeds in rpm. */
+    torqueCurve: readonly (readonly [rpm: number, torque: number])[]
+    /** Electric help below `fadesAt` rpm, as in a mild hybrid. */
+    boost?: { power: number; torque: number; fadesAt: number }
+    /** Share of the engine's work that speeds up the car, after losses and spinning parts. */
+    efficiency: number
     drivenWheels: 'front' | 'rear' | 'all'
     /** Limit set by gearing or electronics, in m/s. Drag may hold the car below it. */
     topSpeed: number
@@ -40,10 +46,17 @@ export interface VehicleSpec {
   gearing: {
     /** One ratio per forward gear, first gear first. */
     ratios: readonly number[]
+    reverse: number
     finalDrive: number
     /** Engine speeds in revolutions per minute. */
     redline: number
     idle: number
+    /** The engine turns at least this fast when pulling away, through the converter or clutch. */
+    launchSpeed: number
+    /** Share of the red line at which the gearbox changes up. */
+    shiftUp: number
+    /** Seconds without drive during a change. */
+    shiftTime: number
   }
   aero: {
     /** Drag coefficient times frontal area, in m². */
@@ -53,7 +66,7 @@ export interface VehicleSpec {
   }
   tyres: {
     radius: number
-    width: number
+    width: PerAxle
     /** Peak grip on dry asphalt, in g. */
     lateralGrip: number
     longitudinalGrip: number

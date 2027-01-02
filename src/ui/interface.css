@@ -242,6 +242,33 @@
   color: var(--sun);
 }
 
+/* Long enough to need scrolling on small screens. The padding keeps slanted buttons whole. */
+.settings {
+  justify-content: safe center;
+  max-height: 100%;
+  padding-inline: 8px;
+  margin-inline: -8px;
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+
+.settings > * {
+  flex-shrink: 0;
+}
+
+.settings__more[open] {
+  display: grid;
+  gap: 12px;
+}
+
+.settings__more summary {
+  pointer-events: auto;
+  padding: 8px 0;
+  font-size: 20px;
+  cursor: pointer;
+}
+
 .setting {
   display: flex;
   justify-content: space-between;

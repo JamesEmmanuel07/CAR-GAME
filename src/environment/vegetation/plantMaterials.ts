@@ -2,22 +2,31 @@ import {
   DoubleSide,
   FrontSide,
   MeshDepthMaterial,
-  MeshLambertMaterial,
+  MeshStandardMaterial,
   type Texture,
 } from 'three'
-import { SKY, SUN } from '../environmentConfig.ts'
+import { SUN } from '../environmentConfig.ts'
 import { SURFACE } from '../materials/surfaceTextures.ts'
 import { shadeWorld } from '../materials/worldShading.ts'
 
 const SUN_VECTOR = `vec3(${SUN.direction.map((v) => v.toFixed(5)).join(', ')})`
 
-const colour = (value: readonly number[]) => `vec3(${value.map((v) => v.toFixed(4)).join(', ')})`
-const average = SKY.middle.map((v, i) => (v + SKY.zenith[i] + SKY.horizonAway[i]) / 3)
-
-/** Light from the sky and the ground. The simple material of plants does not read the environment map. */
-const SKYLIGHT = /* glsl */ `
-  float upwards = dot(normal, normalize(viewMatrix[1].xyz)) * 0.5 + 0.5;
-  extraLight += mix(${colour(SKY.ground)}, ${colour(average)}, upwards) * skyShare * 1.25;`
+/**
+ * Sunlight that enters a leaf on one side, is scattered inside it, and leaves on
+ * the other (after Barré-Brisebois and Bouchard, 2011). It is strongest looking
+ * towards the sun, keeps little blue, and stops where the shadow map or the
+ * crown itself blocks the sun. `leafThin` is how much gets through at a point:
+ * it stands for the real thickness, which is not modelled.
+ */
+const LEAF_PARS = 'uniform float leafLight; float leafThin;'
+const LEAF_LIGHT = /* glsl */ `
+  if (leafLight * leafThin > 0.0) {
+    vec3 bent = normalize(directLight.direction + normal * 0.45);
+    float ahead = pow(clamp(dot(geometryViewDir, -bent), 0.0, 1.0), 4.0) * 1.7;
+    float around = clamp(0.25 - 0.45 * dot(normal, directLight.direction), 0.0, 1.0) * 0.45;
+    reflectedLight.directDiffuse += directLight.color * RECIPROCAL_PI * diffuseColor.rgb * vec3(1.5, 1.35, 0.4)
+      * (ahead + around) * leafThin * leafLight;
+  }`
 
 /** Distances at which one level of detail appears and disappears. */
 export interface DetailRange {
@@ -47,14 +56,15 @@ const rangeUniform = (range: DetailRange) => ({
 })
 
 /** Leaves, needles, bark and stone of the modelled plants. */
-export function createPlantMaterial(foliage: Texture, range: DetailRange, stone: boolean) {
-  const material = new MeshLambertMaterial({
+export function createPlantMaterial(foliage: Texture, range: DetailRange, stone: boolean, detailed = false) {
+  const material = new MeshStandardMaterial({
+    roughness: 1,
     map: foliage,
     side: stone ? FrontSide : DoubleSide,
     alphaTest: stone ? 0 : 0.42,
   })
   return shadeWorld(material, {
-    key: `plant-${stone}`,
+    key: `plant-${stone}-${detailed}`,
     uniforms: rangeUniform(range),
     vertexPars: /* glsl */ `
       attribute vec3 plant;
@@ -75,6 +85,9 @@ export function createPlantMaterial(foliage: Texture, range: DetailRange, stone:
       transformed.x += plant.y * (gust * 0.012 + rustle * 0.004);`,
     fragmentPars: /* glsl */ `
       uniform sampler2DArray surfaceColor;
+      uniform sampler2DArray surfaceDetail;
+      vec4 plantDetail;
+      ${LEAF_PARS}
       varying vec3 vPlant;
       varying vec3 vModel;
       varying vec3 vOutward;
@@ -88,25 +101,36 @@ export function createPlantMaterial(foliage: Texture, range: DetailRange, stone:
       vec3 face = abs(normalize(vOutward));
       vec2 stoneUv = face.y > 0.6 ? vWorld.xz : (face.x > face.z ? vWorld.zy : vWorld.xy);
       diffuseColor.rgb = texture(surfaceColor, vec3(stoneUv / 2.6, ${SURFACE.rock}.0)).rgb;
+      plantDetail = ${detailed ? `texture(surfaceDetail, vec3(stoneUv / 2.6, ${SURFACE.rock}.0))` : 'vec4(0.5, 0.5, 0.85, 1.0)'};
       float moss = smoothstep(0.55, 0.9, vOutward.y + (texture2D(noiseMap, vWorld.xz / 2.3).r - 0.5) * 0.9);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.09, 0.028), moss * 0.7);`
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.075, 0.09, 0.028), moss * 0.7);
+      plantDetail.z = mix(plantDetail.z, 1.0, moss);`
           : /* glsl */ `
       vec4 leaf = texture2D(map, vMapUv);
       vec3 bark = texture(surfaceColor, vec3(vMapUv.x, vModel.y * 5.0, ${SURFACE.bark}.0)).rgb;
       // Sharper edges keep distant branches from fading away.
       leaf.a = clamp((leaf.a - 0.42) / max(fwidth(leaf.a), 0.0001) * 0.5 + 0.5, 0.0, 1.0);
-      diffuseColor = vPlant.z > 0.5 ? vec4(bark, 1.0) : vec4(leaf.rgb, leaf.a);`
+      diffuseColor = vPlant.z > 0.5 ? vec4(bark, 1.0) : vec4(leaf.rgb, leaf.a);
+      // Needles have a waxy skin, bark has none.
+      plantDetail = vec4(0.5, 0.5, vPlant.z > 0.5 ? 0.95 : 0.62, 1.0);`
       }
       diffuseColor.rgb *= mix(0.55, 1.0, vPlant.x);`,
+    roughness: 'roughnessFactor = plantDetail.z;',
     // Both sides of a leaf are lit by the shape of the whole plant.
-    normal: stone ? undefined : 'normal = normalize(mat3(viewMatrix) * normalize(vOutward + vec3(0.0, 0.25, 0.0)));',
+    normal: stone
+      ? `vec3 stoneSide = normalize(cross(normal, vec3(0.0, 1.0, 0.01)));
+        vec2 relief = plantDetail.xy * 2.0 - 1.0;
+        normal = normalize(normal + (stoneSide * relief.x + cross(normal, stoneSide) * relief.y) * 0.8);`
+      : 'normal = normalize(mat3(viewMatrix) * normalize(vOutward + vec3(0.0, 0.25, 0.0)));',
     light: /* glsl */ `
       vec2 baked = bakedLight(vWorld.xz);
       // Crowns rise out of the shade that lies on the ground.
       float raised = smoothstep(0.05, 0.75, vModel.y) * ${stone ? '0.0' : '0.8'};
       sunShare = mix(baked.x, 1.0, raised) * mix(0.45, 1.0, vPlant.x);
-      skyShare = mix(baked.y, 1.0, raised) * vPlant.x;
-      ${SKYLIGHT}`,
+      skyShare = mix(baked.y, 1.0, raised) * vPlant.x * plantDetail.a;
+      gloss = ${stone ? '0.3' : '0.07'};
+      leafThin = ${stone ? '0.0' : 'vPlant.z > 0.5 ? 0.0 : vPlant.x * vPlant.x'};`,
+    direct: stone ? undefined : LEAF_LIGHT,
   })
 }
 
@@ -130,12 +154,14 @@ export function createPlantShadowMaterial(foliage: Texture) {
 
 /** Distant trees: a picture of the near model on a card that turns to the camera. */
 export function createTreeCardMaterial(picture: Texture, column: number, range: DetailRange) {
-  const material = new MeshLambertMaterial({
+  const material = new MeshStandardMaterial({
+    roughness: 1,
     map: picture,
     alphaTest: 0.35,
   })
   return shadeWorld(material, {
     key: 'tree-card',
+    roughness: 'roughnessFactor = 0.8;',
     uniforms: { ...rangeUniform(range), pictureColumn: { value: column } },
     vertexPars: /* glsl */ `
       uniform vec3 detailRange;
@@ -161,6 +187,7 @@ export function createTreeCardMaterial(picture: Texture, column: number, range: 
       if (pick >= 0.5) vCard.x = 1.0 - vCard.x;
       ${RANGE_VERTEX}`,
     fragmentPars: /* glsl */ `
+      ${LEAF_PARS}
       varying vec2 vCard;
       varying vec2 vPicture;
       varying vec3 vRight;
@@ -181,19 +208,24 @@ export function createTreeCardMaterial(picture: Texture, column: number, range: 
       float raised = smoothstep(0.1, 0.8, vCard.y) * 0.85;
       sunShare = mix(baked.x, 1.0, raised);
       skyShare = mix(baked.y, 1.0, raised) * mix(0.5, 1.0, vCard.y);
-      ${SKYLIGHT}`,
+      gloss = 0.05;
+      // The outline of a crown is thin, its middle is not.
+      leafThin = mix(0.25, 0.9, smoothstep(0.1, 0.9, abs(across))) * vCard.y;`,
+    direct: LEAF_LIGHT,
   })
 }
 
 /** Grass tufts and small flowers beside the road. */
 export function createGrassMaterial(texture: Texture, range: number, tiles: number) {
-  const material = new MeshLambertMaterial({
+  const material = new MeshStandardMaterial({
+    roughness: 1,
     map: texture,
     side: DoubleSide,
     alphaTest: 0.4,
   })
   return shadeWorld(material, {
     key: 'grass',
+    roughness: 'roughnessFactor = 0.7;',
     uniforms: { grassRange: { value: range } },
     vertexPars: /* glsl */ `
       /** Position, then height in centimetres with a random fraction. */
@@ -218,7 +250,7 @@ export function createGrassMaterial(texture: Texture, range: number, tiles: numb
       vTuft = vec2((kind + uv.x * 0.98 + 0.01) / ${tiles}.0, uv.y);
       vTone = fract(seed * 29.0);
       vTip = position.y;`,
-    fragmentPars: 'varying vec2 vTuft; varying float vTone; varying float vTip;',
+    fragmentPars: `${LEAF_PARS} varying vec2 vTuft; varying float vTone; varying float vTip;`,
     color: /* glsl */ `
       vec4 blade = texture2D(map, vTuft);
       float dryness = texture2D(noiseMap, vWorld.xz / 413.0).r;
@@ -230,6 +262,8 @@ export function createGrassMaterial(texture: Texture, range: number, tiles: numb
       vec2 baked = bakedLight(vWorld.xz);
       sunShare = baked.x;
       skyShare = baked.y * (0.6 + 0.4 * vTip);
-      ${SKYLIGHT}`,
+      gloss = 0.05;
+      leafThin = vTip * 0.9;`,
+    direct: LEAF_LIGHT,
   })
 }

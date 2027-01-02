@@ -27,12 +27,16 @@ export function moveTowards(current: number, target: number, maxStep: number) {
   return Math.abs(difference) <= maxStep ? target : current + Math.sign(difference) * maxStep
 }
 
-/** Forward speed after one step of `dt` seconds with the given pedals. */
+/**
+ * Forward speed after one step of `dt` seconds with the given pedals. `drive` is
+ * the acceleration that the engine can give in the current gear, in m/s².
+ */
 export function nextForwardSpeed(
   setup: VehicleSetup,
   speed: number,
   input: DriverInput,
   surface: Surface,
+  drive: number,
   dt: number,
 ) {
   const { powertrain } = setup.spec
@@ -52,12 +56,9 @@ export function nextForwardSpeed(
   const along = speed * direction
   if (along < -DIRECTION_CHANGE_SPEED) return moveTowards(speed, 0, brakeStep + resistance * dt)
 
-  // Traction limits acceleration at low speed, engine power at high speed.
+  // Tyre grip limits acceleration at low speed, the engine at high speed.
   const limit = direction > 0 ? powertrain.topSpeed : powertrain.reverseSpeed
-  const push = Math.min(
-    setup.tractionAcceleration * surface.grip,
-    setup.specificPower / Math.max(along, 1),
-  )
+  const push = Math.min(setup.tractionAcceleration * surface.grip, drive)
   const next = along + (push - resistance) * dt
   return direction * (next > limit ? Math.max(limit, along - resistance * dt) : next)
 }

@@ -41,7 +41,8 @@ export function createVehicleSetup(spec: VehicleSpec) {
   const stiffness = wheelMass * angularFrequency ** 2
   const mountHeight = tyres.radius + 0.45
   const halfWheelbase = size.wheelbase / 2
-  const halfTrack = size.trackWidth / 2
+  const front = size.trackWidth.front / 2
+  const rear = size.trackWidth.rear / 2
 
   return {
     spec,
@@ -52,8 +53,6 @@ export function createVehicleSetup(spec: VehicleSpec) {
       y: box(size.width, size.length),
       z: box(size.width, size.height),
     },
-    /** Power at the road divided by mass. Divide by speed to get acceleration. */
-    specificPower: (powertrain.power * powertrain.usablePower) / mass,
     tractionAcceleration: traction * GRAVITY,
     brakingAcceleration: spec.braking * GRAVITY,
     lateralAcceleration: tyres.lateralGrip * GRAVITY,
@@ -82,10 +81,10 @@ export function createVehicleSetup(spec: VehicleSpec) {
     },
     /** Front left, front right, rear left, rear right. */
     wheels: [
-      { front: true, x: -halfTrack, z: -halfWheelbase },
-      { front: true, x: halfTrack, z: -halfWheelbase },
-      { front: false, x: -halfTrack, z: halfWheelbase },
-      { front: false, x: halfTrack, z: halfWheelbase },
+      { front: true, x: -front, z: -halfWheelbase },
+      { front: true, x: front, z: -halfWheelbase },
+      { front: false, x: -rear, z: halfWheelbase },
+      { front: false, x: rear, z: halfWheelbase },
     ],
   }
 }

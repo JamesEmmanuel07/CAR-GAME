@@ -13,6 +13,7 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three'
+import { DRAW_ORDER, LAYERS } from '../effects/shared.ts'
 import type { SceneryQuality } from '../config/rendering.ts'
 import { settings } from '../game/settings.ts'
 import { ROUTE, wrapIndex } from '../track/route.ts'
@@ -65,14 +66,17 @@ function createPlants(world: World, quality: SceneryQuality, pictures: ReturnTyp
     layers.push(
       new PlantLayer(list, own(buildTree(kind, 0)), createPlantMaterial(world.foliageTexture, near, false), near, {
         precise: true,
+        detail: 0,
         capacity: 900,
       }),
       new PlantLayer(list, simple, createPlantMaterial(world.foliageTexture, middle, false), middle, {
         precise: true,
+        detail: 1,
         capacity: 4000,
       }),
       new PlantLayer(list, cardGeometry, createTreeCardMaterial(pictures.texture, column, card), card, {
         precise: false,
+        detail: 2,
         capacity: quality.treeCards,
       }),
     )
@@ -88,13 +92,18 @@ function createPlants(world: World, quality: SceneryQuality, pictures: ReturnTyp
       new PlantLayer(
         world.undergrowth[kind],
         own(buildSmallPlant(kind)),
-        createPlantMaterial(world.foliageTexture, range, stone),
+        createPlantMaterial(world.foliageTexture, range, stone, quality.surfaceRelief),
         range,
-        { precise: true, capacity: 1500 },
+        { precise: true, detail: 0, capacity: 1500 },
       ),
     )
   }
-  for (const layer of layers) layer.mesh.receiveShadow = true
+  for (const layer of layers) {
+    layer.mesh.receiveShadow = true
+    layer.mesh.renderOrder = DRAW_ORDER.plants
+    if (layer.detail > 0) layer.mesh.layers.enable(LAYERS.surroundings)
+    if (layer.detail > 1) layer.mesh.layers.enable(LAYERS.distant)
+  }
 
   return {
     layers,
@@ -157,7 +166,7 @@ function createGrass(world: World, range: number) {
 export function Vegetation() {
   const world = useWorld()
   const quality = useScenery()
-  const shadowsOn = settings.use((value) => value.shadows === 'on')
+  const shadowsOn = settings.use((value) => value.shadows !== 'off')
   const renderer = useThree((state) => state.gl)
 
   const pictures = useMemo(

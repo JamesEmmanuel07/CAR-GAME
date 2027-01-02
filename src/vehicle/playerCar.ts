@@ -1,5 +1,9 @@
-import { LIGHT_ROADSTER } from './specs/lightRoadster.ts'
+import { MERCEDES_C300 } from './specs/mercedesC300.ts'
 import { createVehicleSetup } from './vehicleConfig.ts'
+import { C300_W206 } from './visual/cars/c300W206.ts'
 
-/** The car being driven. To add a car, write a spec in `specs/` and use it here. */
-export const PLAYER_CAR = createVehicleSetup(LIGHT_ROADSTER)
+/** The car being driven. To add a car, see "Adding a car" in the README. */
+export const PLAYER_CAR = createVehicleSetup(MERCEDES_C300)
+
+/** What it looks like. */
+export const PLAYER_CAR_VISUAL = C300_W206

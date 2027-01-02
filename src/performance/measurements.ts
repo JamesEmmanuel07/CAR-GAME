@@ -8,6 +8,10 @@ export const measurements = {
   peakTriangles: 0,
   geometries: 0,
   textures: 0,
+  /** Bytes of the pictures that effects draw into. */
+  targetBytes: 0,
+  /** Particles started since the scene began. */
+  particles: { clouds: 0, chips: 0 },
 }
 
 const KEPT_FRAMES = 600

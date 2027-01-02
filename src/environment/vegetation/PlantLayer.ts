@@ -25,17 +25,20 @@ export class PlantLayer {
   /** Checks every plant instead of whole squares. Worth it for detailed models. */
   private readonly precise: boolean
   private readonly capacity: number
+  /** 0 for the most detailed model, 1 for a simpler one and 2 for flat cards. */
+  readonly detail: number
 
   constructor(
     list: ScatterList,
     geometry: BufferGeometry,
     material: Material,
     range: DetailRange,
-    options: { precise: boolean; capacity: number },
+    options: { precise: boolean; detail: number; capacity: number },
   ) {
     this.list = list
     this.range = range
     this.precise = options.precise
+    this.detail = options.detail
     this.capacity = Math.max(1, Math.min(list.count, options.capacity))
     this.mesh = new InstancedMesh(geometry, material, this.capacity)
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage)

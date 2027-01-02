@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
-import { BufferAttribute, BufferGeometry, MeshStandardMaterial } from 'three'
+import { useEffect, useMemo, useRef } from 'react'
+import { BufferAttribute, BufferGeometry, MeshStandardMaterial, type Mesh } from 'three'
+import { sceneParts } from '../effects/shared.ts'
 import { LAKE, WORLD } from './environmentConfig.ts'
+import { LAKE_MIRROR_PARS } from './materials/mirrors.ts'
 import { shadeWorld } from './materials/worldShading.ts'
 import type { TerrainGrid } from './terrain/terrainGrid.ts'
 import { useDisposal } from './useDisposal.ts'
@@ -41,13 +43,13 @@ function buildSurface(grid: TerrainGrid, lake: Set<number>) {
   return geometry
 }
 
-/** Dark mountain water with small waves. It reflects the sky; M5 adds reflections of the shore. */
+/** Dark mountain water with small waves, which mirrors the shore, the trees and the bridge. */
 function createWaterMaterial() {
   return shadeWorld(new MeshStandardMaterial({ roughness: 0.07, transparent: true }), {
     key: 'water',
     vertexPars: 'attribute float depth; varying float vDepth;',
     vertex: 'vDepth = depth;',
-    fragmentPars: 'varying float vDepth;',
+    fragmentPars: `varying float vDepth;\n${LAKE_MIRROR_PARS}`,
     color: /* glsl */ `
       float shallow = 1.0 - smoothstep(0.0, 3.0, vDepth);
       diffuseColor.rgb = mix(vec3(0.008, 0.018, 0.02), vec3(0.05, 0.055, 0.035), shallow);
@@ -58,6 +60,11 @@ function createWaterMaterial() {
         + texture2D(noiseMap, vWorld.xz / 9.0 - vec2(time * 0.017, time * 0.006)).ba - 1.0;
       normal = normalize(mat3(viewMatrix) * normalize(vec3(wave.x * 0.16 * calm, 1.0, wave.y * 0.16 * calm)));`,
     light: 'vec2 baked = bakedLight(vWorld.xz); sunShare = baked.x;',
+    reflection: /* glsl */ `
+      vec3 ripple = (vec4(normal, 0.0) * viewMatrix).xyz;
+      vec4 seen = lakeReflection(vWorld, ripple.xz, 1.0);
+      mirrored = seen.a;
+      radiance = mix(radiance, seen.rgb, seen.a);`,
   })
 }
 
@@ -67,5 +74,12 @@ export function Lake() {
   const material = useMemo(() => createWaterMaterial(), [])
   useDisposal(geometry)
   useDisposal(material)
-  return <mesh name="lake" geometry={geometry} material={material} receiveShadow />
+  const mesh = useRef<Mesh>(null)
+  useEffect(() => {
+    sceneParts.lake = mesh.current
+    return () => {
+      sceneParts.lake = null
+    }
+  }, [])
+  return <mesh ref={mesh} name="lake" geometry={geometry} material={material} receiveShadow />
 }

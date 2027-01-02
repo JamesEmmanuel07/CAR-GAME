@@ -1,6 +1,8 @@
 import { useEffect, useRef, type RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { MathUtils, Vector3, type DirectionalLight, type Group } from 'three'
+import { EFFECTS } from '../../config/rendering.ts'
+import { sceneParts } from '../../effects/shared.ts'
 import { poseAt, ROUTE } from '../../track/route.ts'
 import { settings } from '../../game/settings.ts'
 import { EXPOSURE, SUN } from '../environmentConfig.ts'
@@ -14,17 +16,22 @@ const DISTANCE = 260
 
 /** Low golden sunlight. Real-time shadows cover the road ahead of the car; baked ones cover the rest. */
 export function SunLight({ targetRef }: { targetRef: RefObject<Group | null> }) {
-  const { shadowRange: range, shadowMapSize } = useScenery()
-  const shadows = settings.use((value) => value.shadows === 'on')
+  const { shadowRange: range } = useScenery()
+  const level = settings.use((value) => value.shadows)
+  const shadows = level !== 'off'
+  const shadowMapSize = EFFECTS.shadows[level === 'off' ? 'low' : level].mapSize
   const light = useRef<DirectionalLight>(null)
   const tools = useRef({ center: new Vector3(), ahead: new Vector3() })
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    sceneParts.sun = light.current
+    sceneParts.landscape = true
+    return () => {
+      sceneParts.sun = null
+      sceneParts.landscape = false
       worldUniforms.shadowArea.value[2] = 0
-    },
-    [],
-  )
+    }
+  }, [range, shadowMapSize])
 
   useFrame(({ camera }) => {
     if (!light.current || !targetRef.current) return

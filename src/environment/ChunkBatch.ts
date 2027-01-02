@@ -13,6 +13,9 @@ interface Piece {
   center: Vector3
   radius: number
   level: number
+  fixed: boolean
+  /** Distance to the camera. */
+  away: number
 }
 
 /**
@@ -43,6 +46,8 @@ export class ChunkBatch {
         center: center.clone(),
         radius,
         level: 0,
+        fixed: chunk.fixed ?? false,
+        away: 0,
       })
     }
   }
@@ -50,6 +55,7 @@ export class ChunkBatch {
   update(camera: Vector3) {
     for (const piece of this.pieces) {
       const distance = piece.center.distanceTo(camera) - piece.radius
+      piece.away = distance
       let level = 0
       while (
         level < piece.geometries.length - 1 &&
@@ -61,6 +67,28 @@ export class ChunkBatch {
       if (level === piece.level) continue
       piece.level = level
       this.mesh.setGeometryIdAt(piece.instance, piece.geometries[level])
+    }
+  }
+
+  /**
+   * Draws every piece in its simplest form, and leaves out those farther than
+   * `range` from the camera of the last update. Mountains always stay. Reflections use this.
+   */
+  simplify(range: number) {
+    for (const piece of this.pieces) {
+      const { instance, geometries, level } = piece
+      const last = geometries.length - 1
+      if (level !== last) this.mesh.setGeometryIdAt(instance, geometries[last])
+      if (piece.away > range && !piece.fixed) this.mesh.setVisibleAt(instance, false)
+    }
+  }
+
+  /** Undoes `simplify`. */
+  restore(range: number) {
+    for (const piece of this.pieces) {
+      const { instance, geometries, level } = piece
+      if (level !== geometries.length - 1) this.mesh.setGeometryIdAt(instance, geometries[level])
+      if (piece.away > range && !piece.fixed) this.mesh.setVisibleAt(instance, true)
     }
   }
 

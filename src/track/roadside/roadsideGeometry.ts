@@ -53,15 +53,19 @@ function slopeNormal(x: number, z: number): [number, number, number] {
   return [-sx / length, 1 / length, -sz / length]
 }
 
-/** Verges, gravel traps and the banks behind the barriers, joined to the terrain. */
-export function buildRoadsideGround(chunk: number, detailed: boolean) {
+/**
+ * Verges, gravel traps and the banks behind the barriers, joined to the terrain.
+ * `every` leaves out frames along the road, for ground that is seen from far away.
+ */
+export function buildRoadsideGround(chunk: number, detailed: boolean, every = 1) {
   const builder = new GroundBuilder()
   const addRows = (
     frames: RouteFrame[],
     row: (frame: RouteFrame) => number[], // vertex indices across the strip
   ) => {
     let previous: number[] | null = null
-    for (const frame of frames) {
+    for (const [i, frame] of frames.entries()) {
+      if (i % every !== 0 && i < frames.length - 1) continue
       const current = row(frame)
       if (previous) {
         for (let k = 0; k + 1 < current.length; k++) {

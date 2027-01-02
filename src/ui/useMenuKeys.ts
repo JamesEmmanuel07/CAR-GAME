@@ -13,7 +13,10 @@ export function useMenuKeys<T extends HTMLElement>() {
       const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.code]
       if (!step) return
       event.preventDefault()
-      const buttons = [...menu.querySelectorAll<HTMLElement>('button')]
+      const buttons = [...menu.querySelectorAll<HTMLElement>('button, summary')].filter((item) =>
+        // Leaves out what a closed section hides.
+        item.checkVisibility({ contentVisibilityAuto: true }),
+      )
       const current = buttons.indexOf(document.activeElement as HTMLElement)
       buttons[(current + step + buttons.length) % buttons.length]?.focus()
     }

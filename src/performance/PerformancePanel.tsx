@@ -32,6 +32,8 @@ export function PerformancePanel() {
         `${(m.triangles / 1000).toFixed(0)}k triangles (peak ${(m.peakTriangles / 1000).toFixed(0)}k)`,
         memory === null ? 'JS memory not reported' : `${memory.toFixed(0)} MB JS memory`,
         `${m.geometries} geometries, ${m.textures} textures`,
+        `${(m.targetBytes / 1048576).toFixed(0)} MB effect targets`,
+        `${m.particles.clouds} clouds, ${m.particles.chips} chips started`,
       ].join('\n')
     }, 500)
     return () => clearInterval(timer)

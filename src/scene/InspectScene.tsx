@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { MathUtils, type Group } from 'three'
+import { Effects } from '../effects/Effects.tsx'
 import { Landscape } from '../environment/Landscape.tsx'
 import { inspectFrom } from '../game/launchOptions.ts'
 import { TrackSurfaces } from '../track/TrackSurfaces.tsx'
@@ -63,6 +64,7 @@ export function InspectScene() {
       <group ref={focus} />
       <TrackSurfaces />
       <Landscape targetRef={focus} />
+      <Effects landscape />
     </>
   )
 }

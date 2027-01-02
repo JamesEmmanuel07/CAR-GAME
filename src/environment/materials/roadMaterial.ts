@@ -2,6 +2,7 @@ import { MeshStandardMaterial } from 'three'
 import { START_DISTANCE } from '../../race/TimeTrial.ts'
 import { ROUTE } from '../../track/route.ts'
 import { SURFACE } from './surfaceTextures.ts'
+import { ROAD_MIRROR_PARS } from './mirrors.ts'
 import { shadeWorld, STRUCTURE_LIGHT } from './worldShading.ts'
 
 /**
@@ -21,6 +22,8 @@ export function createRoadMaterial(detailed: boolean) {
       vec2 roadTilt;
       float roadRoughness;
       float roadPaint;
+      float roadPolish;
+      ${ROAD_MIRROR_PARS}
       /** 1 inside a band of this half-width, with edges smoothed over one pixel. */
       float band(float position, float halfWidth, float pixel) {
         return smoothstep(halfWidth + pixel, halfWidth - pixel, abs(position)) * min(1.0, halfWidth * 2.0 / pixel);
@@ -107,6 +110,8 @@ export function createRoadMaterial(detailed: boolean) {
       diffuseColor.rgb = color;
       roadRoughness = rough;
       roadPaint = paint;
+      // Worn and tarred patches are smooth enough to mirror light that arrives nearly level.
+      roadPolish = clamp(0.1 + rubber * 0.55 + repair * 0.35 + tar * 0.3, 0.0, 0.8) * (1.0 - paint * 0.8) * (1.0 - edge * 0.8);
       roadTilt = (detail.xy * 2.0 - 1.0) * (1.0 - far) * (1.0 - paint * 0.7) * 0.8;`,
     roughness: 'roughnessFactor = clamp(roadRoughness, 0.3, 1.0);',
     normal: 'normal = normalize(mat3(viewMatrix) * normalize(vUp + vec3(roadTilt.x, 0.0, roadTilt.y)));',
@@ -115,6 +120,15 @@ export function createRoadMaterial(detailed: boolean) {
       // Glass beads in the paint send light back to where it came from.
       gloss = 0.55;
       extraLight += vec3(0.25, 0.2, 0.15) * roadPaint * skyShare;`,
+    reflection: /* glsl */ `
+      {
+        vec3 tilt = vec3(roadTilt.x, 0.0, roadTilt.y) * 0.35;
+        vec4 seen = roadReflection(vWorld + tilt, 1.0 + 4.5 * material.roughness);
+        mirrored = seen.a;
+        radiance = mix(radiance, seen.rgb, seen.a);
+        float level = pow(1.0 - clamp(dot(normalize((viewMatrix * vec4(vUp, 0.0)).xyz), geometryViewDir), 0.0, 1.0), 5.0);
+        mirrorLight += seen.rgb * seen.a * roadPolish * (0.02 + 0.9 * level);
+      }`,
   })
 }
 

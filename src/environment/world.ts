@@ -148,14 +148,17 @@ async function build(): Promise<World> {
         road.push({ levels: [buildRoadChunk(chunk)] })
         const near = buildRoadsideGround(chunk, true)
         const far = buildRoadsideGround(chunk, false)
-        if (near && far) ground.push({ levels: [near, far] })
+        const farthest = buildRoadsideGround(chunk, false, 3)
+        if (near && far && farthest) ground.push({ levels: [near, far, farthest] })
         const [first, last] = chunkRange(chunk)
         const frames = framesBetween(first * ROUTE.spacing, last * ROUTE.spacing)
         built.push({
-          levels: [true, false].map((detailed) => {
+          // Far away, every third frame is enough to follow the road.
+          levels: [1, 1, 3].map((every, level) => {
             const builder = new BuiltBuilder()
-            addCurbs(builder, frames, detailed)
-            addBarriers(builder, frames, detailed)
+            const used = frames.filter((_, i) => i % every === 0 || i === frames.length - 1)
+            addCurbs(builder, used, level === 0)
+            addBarriers(builder, used, level === 0)
             return builder.build()
           }),
         })
@@ -167,7 +170,8 @@ async function build(): Promise<World> {
     },
   ])
 
-  worldLoading.set(1)
+  // Effects.tsx reports the last percent, once the first frames are on the screen.
+  worldLoading.set(0.99)
   return {
     grid,
     lake,

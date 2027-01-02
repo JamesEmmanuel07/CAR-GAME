@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Mesh, PMREMGenerator, Scene, SphereGeometry, type WebGLRenderer } from 'three'
+import { showInReflections } from '../../effects/shared.ts'
 import { worldUniforms } from '../materials/worldShading.ts'
 import { useDisposal } from '../useDisposal.ts'
 import { useWorld } from '../useWorld.ts'
@@ -41,7 +42,13 @@ export function Sky() {
       {/* Only switches fog on. Its colour and density come from atmosphere.ts. */}
       <fog attach="fog" args={['#b9a58c', 1, 10000]} />
       {/* Drawn last, where nothing else covers it. */}
-      <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={10} />
+      <mesh
+        geometry={geometry}
+        material={material}
+        frustumCulled={false}
+        renderOrder={10}
+        onUpdate={(mesh) => showInReflections(mesh)}
+      />
     </>
   )
 }

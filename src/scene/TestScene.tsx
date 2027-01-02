@@ -3,11 +3,12 @@ import { Physics, type RapierRigidBody } from '@react-three/rapier'
 import type { Group } from 'three'
 import { ChaseCamera } from '../camera/ChaseCamera.tsx'
 import { PHYSICS } from '../config/physics.ts'
+import { Effects } from '../effects/Effects.tsx'
 import { driveInput } from '../input/driveInput.ts'
 import { TestTrack } from '../track/TestTrack.tsx'
 import { Vehicle } from '../vehicle/Vehicle.tsx'
 import { ASPHALT } from '../vehicle/drivingModel.ts'
-import { PLAYER_CAR } from '../vehicle/playerCar.ts'
+import { PLAYER_CAR, PLAYER_CAR_VISUAL } from '../vehicle/playerCar.ts'
 import { createTelemetry, type VehicleTelemetry } from '../vehicle/telemetry.ts'
 import { Sun } from './Sun.tsx'
 
@@ -37,6 +38,7 @@ export function TestScene() {
         <TestTrack />
         <Vehicle
           setup={PLAYER_CAR}
+          visual={PLAYER_CAR_VISUAL}
           bodyRef={bodyRef}
           objectRef={car}
           telemetryRef={telemetryRef}
@@ -47,6 +49,10 @@ export function TestScene() {
       </Physics>
       <Sun targetRef={car} />
       <ChaseCamera targetRef={car} telemetryRef={telemetryRef} />
+      <Effects
+        landscape={false}
+        car={{ objectRef: car, telemetryRef, setup: PLAYER_CAR, visual: PLAYER_CAR_VISUAL }}
+      />
     </>
   )
 }

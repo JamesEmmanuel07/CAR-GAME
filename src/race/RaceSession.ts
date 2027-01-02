@@ -2,7 +2,8 @@ import { PHYSICS } from '../config/physics.ts'
 import { COUNTDOWN_FROM, game } from '../game/gameState.ts'
 import { driveInput } from '../input/driveInput.ts'
 import { CHECKPOINTS, poseAt, ROUTE } from '../track/route.ts'
-import { surfaceAt } from '../track/surfaces.ts'
+import { usesConcrete } from '../track/roadside/barriers.ts'
+import { surfaceAt, surfaceKindAt } from '../track/surfaces.ts'
 import type { DriverInput } from '../vehicle/drivingModel.ts'
 import type { VehicleTelemetry } from '../vehicle/telemetry.ts'
 import type { Pose } from '../vehicle/VehicleController.ts'
@@ -64,6 +65,19 @@ export class RaceSession {
 
   get surface() {
     return surfaceAt(this.tracker.offset)
+  }
+
+  /** What the ground is made of at a point near the car. */
+  readonly surfaceUnder = (x: number, z: number) => {
+    const { distance, offset } = this.tracker.locate(x, z)
+    return surfaceKindAt(distance, offset, x, z)
+  }
+
+  /** What the barrier beside the car is made of. */
+  readonly barrierMaterial = () => (usesConcrete(this.lapDistance) ? 'concrete' : 'steel')
+
+  private get lapDistance() {
+    return ((this.tracker.distance % ROUTE.length) + ROUTE.length) % ROUTE.length
   }
 
   /** Call after each step with the car's position. */
